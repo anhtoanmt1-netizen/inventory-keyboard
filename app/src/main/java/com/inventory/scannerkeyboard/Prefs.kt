@@ -33,9 +33,18 @@ class Prefs(context: Context) {
     var vibrate: Boolean get() = getB("vibrate", true); set(v) = putB("vibrate", v)
     var autoStart: Boolean get() = getB("autoStart", true); set(v) = putB("autoStart", v)
 
+    /** Các loại mã được phép quét (bit theo [ScanFormats.ALL]); mặc định bật tất cả. */
+    var scanFormats: Int
+        get() = getI("scanFormats", ScanFormats.ALL_MASK).and(ScanFormats.ALL_MASK).let { if (it == 0) ScanFormats.ALL_MASK else it }
+        set(v) = putI("scanFormats", v.and(ScanFormats.ALL_MASK).let { if (it == 0) ScanFormats.ALL_MASK else it })
+
     var keepScreenOn: Boolean get() = getB("keepOn", true); set(v) = putB("keepOn", v)
     var dimScreen: Boolean get() = getB("dim", false); set(v) = putB("dim", v)
     var dimPercent: Int get() = getI("dimPercent", 50); set(v) = putI("dimPercent", v)
+
+    /** Khóa chiều cao: mỗi bảng một khóa riêng. Khóa thì thanh kéo / ô nhập px không đổi được chiều cao bảng đó. */
+    var lockScanHeight: Boolean get() = getB("lockScanH", false); set(v) = putB("lockScanH", v)
+    var lockKbHeight: Boolean get() = getB("lockKbH", false); set(v) = putB("lockKbH", v)
 
     /** Chiều cao khung camera (dp). Mặc định 228 = 190 x 1.2. */
     var cameraHeightDp: Int get() = getI("camHeight", 228); set(v) = putI("camHeight", v)
@@ -65,5 +74,8 @@ class Prefs(context: Context) {
     var devUnlocked: Boolean get() = getB("devUnlocked", false); set(v) = putB("devUnlocked", v)
 
     /** Kiểu chữ và hiệu ứng của dòng "Created by" (JSON, xem CreditView). Rỗng = mặc định. */
-    var creditJson: String get() = sp.getString("credit", "") ?: ""; set(v) { sp.edit().putString("credit", v).apply() }
+    var creditJson: String
+        get() = sp.getString("credit", "") ?: ""
+        // commit() (ghi đồng bộ): nội dung đã tùy chỉnh phải xuống bộ nhớ ngay, không mất nếu tiến trình bị hệ thống dừng ngay sau đó.
+        set(v) { sp.edit().putString("credit", v).commit() }
 }

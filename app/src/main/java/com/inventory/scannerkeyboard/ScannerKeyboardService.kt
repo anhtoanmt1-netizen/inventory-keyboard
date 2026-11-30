@@ -86,6 +86,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private lateinit var gapBelowCamera: View        // khoảng trống giữa khung camera và hàng dưới
     private var toolsInline = false                  // phương án dự phòng: hiện ngay trong bàn phím nếu máy không cho cửa sổ nổi
     private var curLay: ScanLayout = ScanLayout()    // bố cục nút đang dùng (mỗi khu vực có bộ thông số riêng)
+    private lateinit var tvHeightPx: TextView        // giá trị chiều cao (px) cạnh thanh kéo; nhấn đúp để nhập
+    private lateinit var btnHeightLock: ImageView    // khóa chiều cao của bảng đang hiện (Scan / Bàn phím riêng)
+    private var heightKeypad: HeightKeypad? = null
+    private var lastPxTap = 0L
     private lateinit var creditView: CreditView
     private var creditRaw = "\u0000"
     private var btnMap: Map<String, ImageView> = emptyMap()
@@ -115,7 +119,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val analyzer = BarcodeAnalyzer({ SystemClock.elapsedRealtime() < busyUntil }, { code -> onCode(code) })
+    private val analyzer = BarcodeAnalyzer({ SystemClock.elapsedRealtime() < busyUntil }, { code -> onCode(code) }, { prefs.scanFormats })
 
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -429,6 +433,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         panelType.visibility = View.VISIBLE
         searchBar.visibility = View.VISIBLE
         updateSearchBar()
+        updateHeightBar()
     }
 
     private fun endSearch() {
@@ -438,6 +443,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         panelType.visibility = View.GONE
         panelClipHost.visibility = View.VISIBLE
         clipPanel?.setQuery(searchText)
+        updateHeightBar()
     }
 
     private fun updateSearchBar() {
@@ -498,7 +504,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         // --- Hàng trên, hàng dưới và nhóm Công cụ: dựng theo bố cục người dùng chọn ---
         rebuildScanButtons()
 
+        tvHeightPx = v.findViewById(R.id.tvHeightPx)
+        btnHeightLock = v.findViewById(R.id.btnHeightLock)
         setupDragHandle(v.findViewById(R.id.dragHandle))
+        setupHeightControls()
         buildTypePanel()
         v.findViewById<View>(R.id.btnSearchDone).setOnClickListener { endSearch() }
         clipPanel?.release()
@@ -870,7 +879,13 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         var startCam = 0
         var startRow = 0
         var startClip = 0
+        var locked = false
         handle.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                locked = isHeightLocked()
+                if (locked) showHint("Chiều cao đang bị khóa. Chạm biểu tượng khóa bên phải để mở.")
+            }
+            if (locked) return@setOnTouchListener true
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.parent?.requestDisallowInterceptTouchEvent(true)
@@ -895,6 +910,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                         }
                         else -> clipPanel?.setListHeight((startClip + dy).toInt().coerceIn(dp(CLIP_MIN), dp(CLIP_MAX)))
                     }
+                    updateHeightBar()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val density = resources.displayMetrics.density
@@ -910,6 +926,94 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
             }
             true
         }
+    }
+
+    // ----- Hiển thị px / nhập chính xác / khóa chiều cao (riêng từng bảng) -----
+    private fun heightBarActive() = mode == 0 || typing()
+
+    private fun isHeightLocked(): Boolean = when {
+        mode == 0 -> prefs.lockScanHeight
+        typing() -> prefs.lockKbHeight
+        else -> false
+    }
+
+    /** Chiều cao hiện tại của bảng đang hiện (px): khung camera, hoặc tổng các hàng phím. */
+    private fun curPanelHeightPx(): Int = when {
+        mode == 0 -> cameraBox.layoutParams.height.let { if (it > 0) it else cameraBox.height }
+        typing() -> {
+            val n = panelType.childCount
+            if (n == 0) 0 else n * (panelType.getChildAt(0).layoutParams.height.takeIf { it > 0 } ?: rowHeightPx())
+        }
+        else -> 0
+    }
+
+    private fun updateHeightBar() {
+        if (!::tvHeightPx.isInitialized) return
+        val on = heightBarActive()
+        val vis = if (on) View.VISIBLE else View.INVISIBLE   // INVISIBLE để hàng không đổi chiều cao khi chuyển chế độ
+        tvHeightPx.visibility = vis
+        btnHeightLock.visibility = vis
+        if (!on) return
+        tvHeightPx.text = "${curPanelHeightPx()} px"
+        val locked = isHeightLocked()
+        btnHeightLock.setImageResource(if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open)
+        btnHeightLock.setColorFilter(ContextCompat.getColor(this, if (locked) R.color.accent else R.color.muted))
+        tvHeightPx.alpha = if (locked) 0.7f else 1f
+    }
+
+    private fun setupHeightControls() {
+        btnHeightLock.setOnClickListener {
+            if (mode == 0) prefs.lockScanHeight = !prefs.lockScanHeight
+            else if (typing()) prefs.lockKbHeight = !prefs.lockKbHeight
+            else return@setOnClickListener
+            keyHaptic()
+            val name = if (mode == 0) "bảng Scan" else "bảng Bàn phím"
+            val locked = isHeightLocked()
+            updateHeightBar()
+            if (mode == 0) showHint(if (locked) "Đã khóa chiều cao $name." else "Đã mở khóa chiều cao $name.")
+            else Toast.makeText(this, if (locked) "Đã khóa chiều cao $name." else "Đã mở khóa chiều cao $name.", Toast.LENGTH_SHORT).show()
+        }
+        // Nhấn đúp vào giá trị px để nhập chiều cao mong muốn
+        tvHeightPx.setOnClickListener {
+            val now = SystemClock.uptimeMillis()
+            if (now - lastPxTap <= 320L) { lastPxTap = 0L; openHeightInput() } else lastPxTap = now
+        }
+    }
+
+    private fun openHeightInput() {
+        if (!heightBarActive()) return
+        if (isHeightLocked()) {
+            val msg = "Chiều cao đang bị khóa. Mở khóa rồi nhập lại."
+            if (mode == 0) showHint(msg) else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val kp = heightKeypad ?: HeightKeypad(this).also { heightKeypad = it }
+        if (mode == 0) {
+            kp.show("Chiều cao bảng Scan", dp(120), dp(420), curPanelHeightPx()) { applyHeightPx(it) }
+        } else {
+            val n = panelType.childCount.coerceAtLeast(1)
+            kp.show("Chiều cao bảng Bàn phím", n * dp(KEY_ROW_MIN), n * dp(KEY_ROW_MAX), curPanelHeightPx()) { applyHeightPx(it) }
+        }
+    }
+
+    /** Đặt chiều cao theo giá trị px đã nhập (cùng giới hạn và cách lưu như khi kéo thanh). */
+    private fun applyHeightPx(px: Int) {
+        val density = resources.displayMetrics.density
+        if (mode == 0) {
+            val dpv = (px / density).toInt().coerceIn(120, 420)
+            cameraBox.layoutParams.height = dp(dpv)
+            cameraBox.requestLayout()
+            prefs.cameraHeightDp = dpv
+        } else if (typing()) {
+            val n = panelType.childCount
+            if (n > 0) {
+                val h = (px / n).coerceIn(dp(KEY_ROW_MIN), dp(KEY_ROW_MAX))
+                for (i in 0 until n) panelType.getChildAt(i).layoutParams.height = h
+                panelType.requestLayout()
+                prefs.keyRowDp = (h / density / autoRowScale()).toInt().coerceIn(KEY_ROW_MIN, KEY_ROW_MAX)
+            }
+        }
+        updateHeightBar()
     }
 
     private fun openSettings() {
@@ -965,6 +1069,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         if (m != 0) stopCamera() else if (prefs.autoStart && !scanning) startCamera()
         if (m == 2) clipPanel?.onShown()
         updateUi()
+        updateHeightBar()
     }
 
     private fun showPicker() {
@@ -1016,6 +1121,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         telex.reset()
         if (::toolsBox.isInitialized) { flyoutOpen = false; toolsMode = 0; toolsBox.animate().cancel(); hideToolsPanel() }
         clipViewer?.dismiss()
+        heightKeypad?.dismiss()
         stopCamera()
         applyScreenFlags(false)
         registry.currentState = Lifecycle.State.CREATED
@@ -1037,6 +1143,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         try { clipMgr?.removePrimaryClipChangedListener(clipListener) } catch (_: Throwable) { }
         clipPanel?.release()
         clipViewer?.dismiss()
+        heightKeypad?.dismiss()
         if (::toolsBox.isInitialized) hideToolsPanel()
         ioExec.shutdown()
         super.onDestroy()
@@ -1235,6 +1342,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         spaceView = b.spaceView
         applyKbText()
         refreshShift()
+        updateHeightBar()
     }
 
     private fun typeChar(c: Char, letter: Boolean) {

@@ -7,17 +7,49 @@
     android:paddingBottom="4dp">
 
     <!-- Thanh kéo chỉnh chiều cao (trên cùng): chế độ QUÉT chỉnh khung camera, chế độ GÕ PHÍM chỉnh độ cao phím -->
-    <FrameLayout
-        android:id="@+id/dragHandle"
+    <!-- Hàng điều chỉnh chiều cao: giá trị px (nhấn đúp để nhập) → thanh kéo → khóa. Khóa riêng cho bảng Scan và bảng Bàn phím -->
+    <LinearLayout
+        android:id="@+id/handleRow"
         android:layout_width="match_parent"
-        android:layout_height="26dp">
+        android:layout_height="26dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <View
-            android:layout_width="52dp"
-            android:layout_height="5dp"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_handle" />
-    </FrameLayout>
+        <TextView
+            android:id="@+id/tvHeightPx"
+            android:layout_width="62dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_px"
+            android:gravity="center"
+            android:singleLine="true"
+            android:text="0 px"
+            android:textColor="@color/muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:id="@+id/dragHandle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <View
+                android:layout_width="52dp"
+                android:layout_height="5dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_handle" />
+        </FrameLayout>
+
+        <ImageView
+            android:id="@+id/btnHeightLock"
+            android:layout_width="34dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="Khóa chiều cao"
+            android:padding="5dp"
+            android:src="@drawable/ic_lock_open" />
+    </LinearLayout>
 
     <!-- Hàng trên: dựng bằng code theo bố cục người dùng chọn (Tùy chỉnh nút Scan) -->
     <LinearLayout

@@ -19,6 +19,7 @@ import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.EditText
@@ -76,6 +77,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.btnTransfer).setOnClickListener {
             startActivity(Intent(this, TransferActivity::class.java))
         }
+        setupFormats(p)
         setupDevUnlock(p)
         setupGuide()
         setupAutoSave()
@@ -167,6 +169,48 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ Tùy chọn cho nhà phát triển (ẩn)
     private var logoTaps = 0
+    /** Danh sách loại mã được quét: mỗi loại một công tắc, lưu và áp dụng ngay; luôn giữ lại ít nhất một loại. */
+    private fun setupFormats(p: Prefs) {
+        val host = findViewById<LinearLayout>(R.id.formatHost)
+        val d = resources.displayMetrics.density
+        host.removeAllViews()
+        val switches = ArrayList<Pair<ScanFormats.Fmt, android.widget.Switch>>()
+        fun refresh() {
+            val mask = p.scanFormats
+            switches.forEach { (f, s) ->
+                val want = (mask and f.bit) != 0
+                if (s.isChecked != want) { s.setOnCheckedChangeListener(null); s.isChecked = want; s.tag?.let { l -> s.setOnCheckedChangeListener(l as CompoundButton.OnCheckedChangeListener) } }
+            }
+        }
+        for (f in ScanFormats.ALL) {
+            val row = UiKit.switchRow(this, f.name, f.desc, { (p.scanFormats and f.bit) != 0 }) { }
+            val sw = row.getChildAt(1) as android.widget.Switch
+            val l = CompoundButton.OnCheckedChangeListener { _, on ->
+                val cur = p.scanFormats
+                val next = if (on) cur or f.bit else cur and f.bit.inv()
+                if (next == 0) {
+                    Toast.makeText(this, "Cần bật ít nhất một loại mã.", Toast.LENGTH_SHORT).show()
+                    refresh()
+                } else p.scanFormats = next
+            }
+            sw.tag = l
+            sw.setOnCheckedChangeListener(l)
+            switches.add(f to sw)
+            host.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * d).toInt() })
+        }
+        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun small(text: String, click: () -> Unit) = TextView(this).apply {
+            this.text = text; textSize = 13f; gravity = android.view.Gravity.CENTER; setTextColor(android.graphics.Color.WHITE)
+            setTypeface(null, Typeface.BOLD); setBackgroundResource(R.drawable.bg_btn_secondary); isClickable = true
+            setOnClickListener { click() }
+        }
+        btns.addView(small("BẬT TẤT CẢ") { p.scanFormats = ScanFormats.ALL_MASK; refresh() },
+            LinearLayout.LayoutParams(0, (42 * d).toInt(), 1f).apply { setMargins(0, 0, (4 * d).toInt(), 0) })
+        btns.addView(small("CHỈ MÃ PHỔ BIẾN") { p.scanFormats = ScanFormats.ALL[0].bit or ScanFormats.ALL[1].bit or ScanFormats.ALL[4].bit; refresh() },
+            LinearLayout.LayoutParams(0, (42 * d).toInt(), 1f).apply { setMargins((4 * d).toInt(), 0, 0, 0) })
+        host.addView(btns, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * d).toInt() })
+    }
+
     private var lastLogoTap = 0L
 
     /** Nhấn liên tiếp 5 lần vào logo SPX ở góc trên bên trái để mở; nhấn thêm 5 lần để ẩn. */
@@ -192,7 +236,9 @@ class MainActivity : Activity() {
     private fun applyDev(p: Prefs) {
         val host = findViewById<LinearLayout>(R.id.devHost)
         if (p.devUnlocked) {
-            if (host.childCount == 0) DevOptions.build(this, host, p)
+            // Mỗi lần mở lại bảng đều dựng từ dữ liệu ĐÃ LƯU, nên ẩn / hiện bảng không thể làm mất hay đổi nội dung.
+            host.removeAllViews()
+            DevOptions.build(this, host, p)
             host.visibility = View.VISIBLE
         } else host.visibility = View.GONE
     }
@@ -276,6 +322,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         try { refreshGuide() } catch (_: Throwable) { }
+        // Dữ liệu "Created by" vừa đổi từ nơi khác (Xuất / Nhập): dựng lại bảng cho khớp thay vì giữ bản cũ.
+        try {
+            val p = prefs
+            val host = findViewById<LinearLayout>(R.id.devHost)
+            if (p != null && p.devUnlocked && host.childCount > 0 && host.tag != p.creditJson) {
+                host.removeAllViews(); DevOptions.build(this, host, p)
+            }
+        } catch (_: Throwable) { }
         if (ready) {
             try { refreshState() } catch (e: Throwable) {
                 showText("LỖI KHI CẬP NHẬT TRẠNG THÁI", Log.getStackTraceString(e), clearable = false)

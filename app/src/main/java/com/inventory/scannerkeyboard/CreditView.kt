@@ -51,6 +51,7 @@ data class CreditStyle(
 ) {
     companion object {
         const val DEFAULT_TEXT = "Created by: Toan.nguyenanh@spxexpress.com"
+        const val MAX_TEXT = 200
         const val LIGHT_SWEEP = 1
         const val LIGHT_RAINBOW = 2
         const val LIGHT_GRADIENT = 4
@@ -67,7 +68,7 @@ data class CreditStyle(
                 val o = JSONObject(text)
                 val d = CreditStyle()
                 CreditStyle(
-                    text = o.optString("text", d.text).take(120),
+                    text = o.optString("text", d.text).ifEmpty { d.text }.take(MAX_TEXT),
                     sizeSp = o.optInt("sizeSp", d.sizeSp).coerceIn(6, 30),
                     color = o.optInt("color", d.color),
                     color2 = o.optInt("color2", d.color2),
@@ -92,7 +93,11 @@ data class CreditStyle(
                     shadow = o.optInt("shadow", d.shadow).coerceIn(0, 8),
                     shadowColor = o.optInt("shadowColor", d.shadowColor)
                 )
-            } catch (_: Throwable) { CreditStyle() }
+            } catch (_: Throwable) {
+                // Dữ liệu hỏng ở một trường nào đó: vẫn giữ lại nội dung chữ người dùng đã nhập thay vì quay về mặc định.
+                val keep = try { JSONObject(text).optString("text", "").take(MAX_TEXT) } catch (_: Throwable) { "" }
+                if (keep.isNotEmpty()) CreditStyle(text = keep) else CreditStyle()
+            }
         }
     }
 

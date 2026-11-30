@@ -103,7 +103,7 @@ class ButtonLayoutActivity : Activity() {
         sim = KbSimView(this).apply {
             onPick = { k -> selected = k; refreshList(); refreshPicker(); refreshEditor(); refreshPreview() }
         }
-        val frameH = minOf(dp(240), (resources.displayMetrics.heightPixels * 0.36f).toInt())
+        val frameH = KbSimView.previewFrameHeight(this)
         pinned.addView(sim, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, frameH))
 
         // --- Bố cục và vị trí: ba nhóm độc lập (mỗi nhóm một bộ thông số riêng) ---
@@ -183,14 +183,16 @@ class ButtonLayoutActivity : Activity() {
 
     /** Hàng nút chọn một trong nhiều (chip). */
     private fun chips(parent: LinearLayout, names: List<String>, current: () -> Int, onPick: (Int) -> Unit) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Tắt căn theo đường cơ sở chữ: nếu không, ô có chữ xuống dòng sẽ bị lệch so với các ô còn lại trong hàng.
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
         val views = ArrayList<TextView>()
         names.forEachIndexed { i, n ->
             val t = TextView(this).apply {
-                text = n; textSize = 12f; gravity = Gravity.CENTER; setTextColor(col(R.color.text))
+                text = n; textSize = if (names.size >= 5) 11f else 12f; gravity = Gravity.CENTER; setTextColor(col(R.color.text))
+                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setBackgroundResource(R.drawable.bg_toggle); isClickable = true; isSelected = i == current()
-                setPadding(dp(4), 0, dp(4), 0)
+                setPadding(dp(2), 0, dp(2), 0)
                 setOnClickListener { views.forEachIndexed { k, v -> v.isSelected = k == i }; onPick(i) }
             }
             views.add(t)

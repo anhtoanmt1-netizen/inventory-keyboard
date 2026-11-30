@@ -85,6 +85,15 @@ Mọi bảng chọn màu trong ứng dụng (Giao diện: phím, nền, chữ, v
 - **Giữ lại**: thanh Độ trong suốt (chỉ hiện khi chỗ gọi cần, cùng kiểu thanh Sắc độ), ô HEX nhận thêm AARRGGBB khi có độ trong suốt, rung nhẹ khi giá trị đổi, `askNumber(...)`.
 - **Khác biệt so với đặc tả (do là ứng dụng Android)**: bỏ phần CSS / HTML; ứng dụng chỉ có bảng màu tối nên dùng giá trị của giao diện tối (nền thẻ = surface2, nền ô HEX = surface, chữ = text, mờ = muted, nhấn = accent); hiệu ứng "rê chuột phóng 1,15" không có trên cảm ứng; bảng 18 màu có sẵn trước đây được thay bằng 4 màu mẫu như đặc tả.
 
+## Bản 2.7: chỉnh kích thước, bền dữ liệu "Created by", chọn loại mã, khóa chiều cao
+1. **Kích thước bảng**: bản xem trước bàn phím (cả bảng Scan và Bàn phím) có bề ngang bằng 85% bề ngang màn hình, chiều dọc theo cùng tỉ lệ (khung xem trước cao hơn để đủ chỗ, vẫn cố định nên không nhảy). Bảng chọn màu rộng 85% màn hình, ô Bão hòa - Độ sáng cao theo đúng tỉ lệ 284 : 140 của thiết kế gốc.
+2. **"Created by" không còn mất nội dung**: ghi đồng bộ (`commit`) thay vì `apply`; đọc dữ liệu không còn quay về mặc định chỉ vì một trường hỏng (vẫn giữ lại nội dung chữ); mỗi thay đổi áp lên dữ liệu ĐÃ LƯU (không ghi đè bằng bản nhớ tạm cũ, ví dụ sau khi nhập từ Xuất / Nhập); ẩn rồi mở lại bảng nhà phát triển luôn dựng lại từ dữ liệu đã lưu; hộp nhập nội dung chỉ bỏ thay đổi khi bấm "Hủy" (chạm ra ngoài, Back, nút Xong đều lưu). Giới hạn nội dung nâng lên 200 ký tự.
+3. **Loại mã được quét**: mục "LOẠI MÃ ĐƯỢC QUÉT" trong Cài đặt, 13 loại (QR, Code 128, Code 39, Code 93, EAN-13, EAN-8, UPC-A, UPC-E, ITF, Codabar, Data Matrix, PDF417, Aztec), mỗi loại một công tắc, luôn giữ ít nhất một loại. Bật đủ 13 loại thì bộ quét giữ đúng cấu hình mặc định như cũ; đổi lựa chọn thì bộ quét được tạo lại ở khung hình kế tiếp. Có trong Xuất / Nhập cài đặt (`scanFormats`).
+4. **Chiều cao bảng**: hàng trên cùng của bàn phím nay gồm giá trị px, thanh kéo, biểu tượng khóa. px cập nhật liên tục khi kéo; nhấn đúp vào px mở bàn phím số nhỏ nổi để nhập chính xác (không dùng ô nhập chữ vì bàn phím này chính là bộ gõ). Khóa riêng cho bảng Scan (`lockScanH`) và bảng Bàn phím (`lockKbH`), có trong Xuất / Nhập. Bảng Scan hiển thị chiều cao khung camera, bảng Bàn phím hiển thị tổng chiều cao các hàng phím. Bảng Clipboard giữ nguyên (không có px và khóa).
+5. **Căn hàng trong Tùy chỉnh nút Scan**: nguyên nhân lệch là hàng chip căn theo đường cơ sở chữ nên ô có chữ xuống dòng ("Nhóm công cụ", "Cách đều") bị đẩy thấp. Đã tắt căn theo đường cơ sở, căn giữa theo chiều dọc, giới hạn 2 dòng và thu nhỏ chữ ở hàng 5 ô. Áp dụng luôn cho các hàng chip ở Giao diện và Nhà phát triển.
+
+Chưa biên dịch trong môi trường soạn thảo (không có Android SDK): hãy build bằng GitHub Actions.
+
 ## Lưu ý
 - Hàng trên có thêm nút Clipboard (danh sách yêu cầu không nhắc, nhưng bỏ đi sẽ mất chức năng hiện có).
 - Phiên bản này chưa được biên dịch hay chạy thử trong môi trường soạn thảo (không có Android SDK). Hãy build bằng GitHub Actions và thử các mục ở trên.

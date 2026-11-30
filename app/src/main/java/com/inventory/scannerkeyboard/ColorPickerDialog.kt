@@ -54,11 +54,15 @@ object ColorPickerDialog {
      * Chọn màu. [onChange] được gọi liên tục khi kéo (để xem trước trực tiếp);
      * bấm Hủy thì trả về màu ban đầu.
      */
+    /** Bề rộng thẻ chọn màu: 85% bề ngang màn hình. Chiều cao ô màu tăng theo cùng tỉ lệ so với thẻ gốc rộng 284dp. */
+    fun cardWidthPx(ctx: android.content.Context): Int = (ctx.resources.displayMetrics.widthPixels * CARD_WIDTH_FRACTION).toInt()
+    private const val CARD_WIDTH_FRACTION = 0.85f
+
     fun show(activity: Activity, title: String, initial: Int, withAlpha: Boolean, onChange: (Int) -> Unit) {
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val panel = ColorPickerPanel(activity, initial, withAlpha, onChange)
-        val cardW = min(dp(284), activity.resources.displayMetrics.widthPixels - dp(88))
+        val cardW = cardWidthPx(activity)
         val frame = FrameLayout(activity).apply {
             clipChildren = false
             clipToPadding = false
@@ -70,14 +74,20 @@ object ColorPickerDialog {
             clipToPadding = false
             addView(frame)
         }
-        AlertDialog.Builder(activity)
+        val dlg = AlertDialog.Builder(activity)
             .setTitle(title)
             .setView(sv)
             .setNegativeButton("Hủy") { _, _ -> onChange(initial) }
             .setPositiveButton("Chọn") { _, _ -> onChange(panel.current()) }
             .setOnCancelListener { onChange(initial) }
             .setOnDismissListener { panel.release() }
-            .show()
+            .create()
+        dlg.show()
+        // Cửa sổ hộp thoại vừa khít thẻ (thẻ 85% bề ngang + đệm 12dp hai bên), không bị hệ thống thu hẹp lại.
+        try {
+            val maxW = activity.resources.displayMetrics.widthPixels - dp(8)
+            dlg.window?.setLayout(min(cardW + dp(24), maxW), ViewGroup.LayoutParams.WRAP_CONTENT)
+        } catch (_: Throwable) { }
     }
 
     /** Nhập trực tiếp một số trong khoảng cho phép. */
@@ -676,7 +686,9 @@ private class ColorPickerPanel(
                 setStroke(max(1, d.toInt()), tk.line)
             }
         }
-        card.addView(sv, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(140f)))
+        // Ô Bão hòa - Độ sáng giữ đúng tỉ lệ 284 : 140 so với bề rộng thẻ
+        val svH = (dp(140f) * ColorPickerDialog.cardWidthPx(a).toFloat() / dp(284f)).toInt()
+        card.addView(sv, lp(ViewGroup.LayoutParams.MATCH_PARENT, svH))
         // Thanh cao 28dp (vùng chạm rộng hơn), phần thanh vẽ 14dp ở giữa; khoảng cách nhìn thấy vẫn là 14dp
         card.addView(hue, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(28f)).apply { topMargin = dp(7f) })
         alpha?.let { card.addView(it, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(28f))) }

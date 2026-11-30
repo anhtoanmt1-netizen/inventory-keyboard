@@ -48,8 +48,14 @@ class KbSimView(ctx: Context) : View(ctx) {
     companion object {
         private const val MODE_SCAN = 0
         private const val MODE_TYPE = 1
-        private const val SCALE_SCAN = 0.86f     // tỉ lệ cố định khi mô phỏng bảng Scan
-        private const val SCALE_TYPE = 0.62f     // tỉ lệ cố định khi mô phỏng bảng Bàn phím (đủ chỗ cho hàng phím cao nhất)
+        const val SCALE_SCAN = 0.85f         // bề ngang bản mô phỏng = 85% bề ngang màn hình; chiều dọc theo cùng tỉ lệ
+        const val SCALE_TYPE = 0.85f         // (cả hai bảng; chiều cao khung xem trước đã tăng tương ứng, xem [previewFrameHeight])
+
+        /** Chiều cao khung xem trước đủ chứa bản mô phỏng 85% mà không phải thu nhỏ lại: cố định, không nhảy khi chỉnh giá trị. */
+        fun previewFrameHeight(ctx: Context): Int {
+            val d = ctx.resources.displayMetrics.density
+            return minOf((290 * d).toInt(), (ctx.resources.displayMetrics.heightPixels * 0.42f).toInt())
+        }
     }
 
     private fun dp(v: Float) = v * d

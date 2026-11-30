@@ -107,7 +107,7 @@ class ThemeActivity : Activity() {
             setTypeface(null, Typeface.BOLD); letterSpacing = 0.05f; setPadding(dp(16), dp(6), dp(16), dp(4))
         }, lp(MATCH, WRAP))
         sim = KbSimView(this)
-        root.addView(sim, lp(MATCH, minOf(dp(240), (resources.displayMetrics.heightPixels * 0.36f).toInt())))
+        root.addView(sim, lp(MATCH, KbSimView.previewFrameHeight(this)))
 
         val sv = StableScrollView(this).apply { isFillViewport = true }
         scroll = sv
@@ -189,7 +189,7 @@ class ThemeActivity : Activity() {
     private fun chips(parent: LinearLayout, names: List<String>, perRow: Int, current: () -> Int, onPick: (Int) -> Unit) {
         val views = ArrayList<TextView>()
         for (chunk in names.indices.chunked(perRow)) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             for (i in chunk) {
                 val t = TextView(this).apply {
                     text = names[i]; textSize = 12f; gravity = Gravity.CENTER; setTextColor(col(R.color.text))

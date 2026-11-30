@@ -48,9 +48,9 @@ object Transfer {
     private val INT_KEYS = mapOf(
         "debounce" to (300..10000), "scanDelay" to (0..5000), "vibrateMs" to (0..2000), "enterDelay" to (0..1000),
         "dimPercent" to (5..100), "camHeight" to (120..420), "idleOff" to (0..3600), "keyRowDp" to (20..120),
-        "keySoundType" to (0..20), "keySoundVol" to (0..100), "keyHapticStrength" to (1..100), "clipHeightDp" to (100..600)
+        "keySoundType" to (0..20), "scanFormats" to (1..ScanFormats.ALL_MASK), "keySoundVol" to (0..100), "keyHapticStrength" to (1..100), "clipHeightDp" to (100..600)
     )
-    private val BOOL_KEYS = listOf("sendEnter", "beep", "vibrate", "autoStart", "keepOn", "dim", "keySound", "keyHaptic")
+    private val BOOL_KEYS = listOf("sendEnter", "beep", "vibrate", "autoStart", "keepOn", "dim", "keySound", "keyHaptic", "lockScanH", "lockKbH")
 
     // ------------------------------------------------------------------ tiện ích
     private fun readImage(f: File): ByteArray? = try {

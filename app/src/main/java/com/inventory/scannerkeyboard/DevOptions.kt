@@ -40,8 +40,11 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
 
     /** Áp một thay đổi, lưu ngay và cập nhật bản xem trước. */
     private fun update(f: (CreditStyle) -> CreditStyle) {
-        st = f(st)
+        // Luôn áp thay đổi lên giá trị ĐÃ LƯU gần nhất (không phải bản nhớ tạm của bảng này), để không ghi đè
+        // cài đặt vừa nhập từ nơi khác (Xuất / Nhập) bằng dữ liệu cũ.
+        st = f(CreditStyle.fromJson(p.creditJson))
         p.creditJson = st.toJson()
+        host.tag = p.creditJson
         preview.setStyle(st)
     }
 
@@ -74,7 +77,7 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
         val all = ArrayList<TextView>()
         fun mark() { all.forEachIndexed { i, t -> t.isSelected = i == current() } }
         for (chunk in names.indices.chunked(perRow)) {
-            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             for (i in chunk) {
                 val t = TextView(a).apply {
                     text = names[i]; textSize = 12f; gravity = Gravity.CENTER; setTextColor(col(R.color.text))
@@ -141,15 +144,27 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
         tvText.setOnClickListener {
             val et = EditText(a).apply {
                 setText(st.text); setSelection(text.length); inputType = InputType.TYPE_CLASS_TEXT; setSingleLine()
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             }
             val wrap = LinearLayout(a).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(et, lp(MATCH, WRAP)) }
-            AlertDialog.Builder(a).setTitle("Nội dung dòng chữ").setView(wrap)
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton("Lưu") { _, _ ->
-                    val t = et.text.toString().trim()
-                    update { it.copy(text = if (t.isEmpty()) CreditStyle.DEFAULT_TEXT else t.take(120)) }
-                    showText()
-                }.show()
+            // Chỉ nút "Hủy" mới bỏ thay đổi. Đóng hộp thoại bằng cách khác (chạm ra ngoài, phím Back, nút Xong) đều LƯU,
+            // nên nội dung đã gõ không bao giờ bị mất.
+            var cancelled = false
+            var saved = false
+            fun save() {
+                if (saved || cancelled) return
+                saved = true
+                val t = et.text.toString().trim()
+                update { it.copy(text = if (t.isEmpty()) CreditStyle.DEFAULT_TEXT else t.take(CreditStyle.MAX_TEXT)) }
+                showText()
+            }
+            val dlg = AlertDialog.Builder(a).setTitle("Nội dung dòng chữ").setView(wrap)
+                .setNegativeButton("Hủy") { _, _ -> cancelled = true }
+                .setPositiveButton("Lưu") { _, _ -> save() }
+                .create()
+            dlg.setOnDismissListener { save() }
+            et.setOnEditorActionListener { _, _, _ -> save(); dlg.dismiss(); true }
+            dlg.show()
         }
         card.addView(tvText, lp(MATCH, WRAP).apply { topMargin = dp(8) })
         card.addView(button("ĐẶT LẠI NỘI DUNG MẶC ĐỊNH", false) { update { it.copy(text = CreditStyle.DEFAULT_TEXT) }; showText() },
@@ -206,12 +221,14 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
                 .setPositiveButton("Khôi phục") { _, _ ->
                     st = CreditStyle()
                     p.creditJson = ""
+                    host.tag = ""
                     host.removeAllViews()
                     DevOptions.build(a, host, p)
                 }.show()
         }, lp(MATCH, dp(46)).apply { topMargin = dp(22) })
 
         host.addView(card, lp(MATCH, WRAP).apply { topMargin = dp(12) })
+        host.tag = p.creditJson   // mốc để màn hình chính biết khi nào cần dựng lại bảng cho khớp dữ liệu đã lưu
         Fonts.apply(card)
     }
 }
