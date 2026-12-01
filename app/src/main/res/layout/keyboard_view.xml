@@ -7,6 +7,7 @@
     android:paddingBottom="4dp">
 
     <!-- Thanh kéo chỉnh chiều cao (trên cùng): chế độ QUÉT chỉnh khung camera, chế độ GÕ PHÍM chỉnh độ cao phím -->
+    <!-- Hai bên thanh kéo chiếm đúng 52dp mỗi bên (8+43+1 và 6+34+12) nên thanh kéo nằm CHÍNH GIỮA bàn phím. -->
     <!-- Hàng điều chỉnh chiều cao: giá trị px (nhấn đúp để nhập) → thanh kéo → khóa. Khóa riêng cho bảng Scan và bảng Bàn phím -->
     <LinearLayout
         android:id="@+id/handleRow"
@@ -17,15 +18,17 @@
 
         <TextView
             android:id="@+id/tvHeightPx"
-            android:layout_width="62dp"
-            android:layout_height="20dp"
+            android:layout_width="43dp"
+            android:layout_height="14dp"
             android:layout_marginStart="8dp"
+            android:layout_marginEnd="1dp"
             android:background="@drawable/bg_px"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:singleLine="true"
             android:text="0 px"
             android:textColor="@color/muted"
-            android:textSize="10sp"
+            android:textSize="7sp"
             android:textStyle="bold" />
 
         <FrameLayout
@@ -35,7 +38,7 @@
             android:layout_weight="1">
 
             <View
-                android:layout_width="52dp"
+                android:layout_width="65dp"
                 android:layout_height="5dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_handle" />
@@ -45,7 +48,8 @@
             android:id="@+id/btnHeightLock"
             android:layout_width="34dp"
             android:layout_height="26dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="12dp"
             android:contentDescription="Khóa chiều cao"
             android:padding="5dp"
             android:src="@drawable/ic_lock_open" />

@@ -38,17 +38,17 @@ class HeightKeypad(private val svc: InputMethodService) {
 
     private fun build(title: String, min: Int, max: Int, current: Int, onOk: (Int) -> Unit) {
         val dm = svc.resources.displayMetrics
-        val cardW = min((dm.widthPixels * 0.72f).toInt(), dp(300))
+        val cardW = min((dm.widthPixels * 0.50f).toInt(), dp(210))
         val dlg = Dialog(svc)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         var text = current.toString()
         var fresh = true          // chữ số đầu tiên thay hẳn giá trị cũ
         val display = TextView(svc).apply {
-            textSize = 24f; gravity = Gravity.CENTER; setTextColor(col(R.color.text)); setTypeface(null, Typeface.BOLD)
-            setBackgroundResource(R.drawable.bg_toggle); setPadding(dp(10), dp(8), dp(10), dp(8)); setSingleLine()
+            textSize = 17f; gravity = Gravity.CENTER; setTextColor(col(R.color.text)); setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_toggle); setPadding(dp(7), dp(6), dp(7), dp(6)); setSingleLine()
         }
-        val note = TextView(svc).apply { textSize = 11f; setTextColor(col(R.color.muted)); gravity = Gravity.CENTER }
+        val note = TextView(svc).apply { textSize = 8f; setTextColor(col(R.color.muted)); gravity = Gravity.CENTER }
         fun refresh() {
             display.text = "$text px"
             val v = text.toIntOrNull()
@@ -61,18 +61,18 @@ class HeightKeypad(private val svc: InputMethodService) {
         val card = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(col(R.color.surface)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), col(R.color.stroke))
+                setColor(col(R.color.surface)); cornerRadius = dp(13).toFloat(); setStroke(dp(1), col(R.color.stroke))
             }
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         card.addView(TextView(svc).apply {
-            this.text = title; textSize = 14f; setTextColor(col(R.color.accent)); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+            this.text = title; textSize = 10f; setTextColor(col(R.color.accent)); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        card.addView(display, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        card.addView(display, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         card.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
 
         fun key(label: String, primary: Boolean = false, click: () -> Unit) = TextView(svc).apply {
-            this.text = label; textSize = 18f; gravity = Gravity.CENTER
+            this.text = label; textSize = 13f; gravity = Gravity.CENTER
             setTextColor(if (primary) Color.WHITE else col(R.color.text)); setTypeface(null, Typeface.BOLD)
             setBackgroundResource(if (primary) R.drawable.bg_btn_primary else R.drawable.bg_toggle)
             isClickable = true
@@ -96,7 +96,7 @@ class HeightKeypad(private val svc: InputMethodService) {
                     }
                     else -> key(k) { digit(k[0]) }
                 }
-                line.addView(v, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                line.addView(v, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             card.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
         }

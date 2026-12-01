@@ -130,7 +130,7 @@ class KbSimView(ctx: Context) : View(ctx) {
     private fun drawHandle(c: Canvas, y: Float) {
         paint.style = Paint.Style.FILL
         paint.color = 0x66FFFFFF
-        rect.set(realW / 2f - dp(18f), y + dp(11f), realW / 2f + dp(18f), y + dp(15f))
+        rect.set(realW / 2f - dp(22.5f), y + dp(11f), realW / 2f + dp(22.5f), y + dp(15f))
         c.drawRoundRect(rect, dp(2f), dp(2f), paint)
     }
 

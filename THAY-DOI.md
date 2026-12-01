@@ -97,3 +97,7 @@ Chưa biên dịch trong môi trường soạn thảo (không có Android SDK): 
 ## Lưu ý
 - Hàng trên có thêm nút Clipboard (danh sách yêu cầu không nhắc, nhưng bỏ đi sẽ mất chức năng hiện có).
 - Phiên bản này chưa được biên dịch hay chạy thử trong môi trường soạn thảo (không có Android SDK). Hãy build bằng GitHub Actions và thử các mục ở trên.
+
+## Bản 2.7.1: tinh chỉnh thanh kéo chiều cao
+- Thanh kéo dài thêm 25% (52dp lên 65dp) và nằm đúng GIỮA bàn phím: hai bên (ô px và nút khóa) chiếm đúng 52dp mỗi bên.
+- Ô hiển thị px thu nhỏ khoảng 30% (43x14dp, chữ 7sp) và bàn phím số nhập chiều cao thu nhỏ khoảng 30%.
