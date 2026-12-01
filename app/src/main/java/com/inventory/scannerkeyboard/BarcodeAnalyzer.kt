@@ -13,19 +13,19 @@ object ScanFormats {
     class Fmt(val bit: Int, val format: Int, val name: String, val desc: String)
 
     val ALL = listOf(
-        Fmt(1 shl 0, Barcode.FORMAT_QR_CODE, "QR Code", "Mã vuông phổ biến, chứa chữ, link, số."),
-        Fmt(1 shl 1, Barcode.FORMAT_CODE_128, "Code 128", "Mã vạch dày, dùng nhiều ở vận đơn, kho, kiện hàng."),
-        Fmt(1 shl 2, Barcode.FORMAT_CODE_39, "Code 39", "Mã vạch chữ và số, phổ biến ở công nghiệp."),
-        Fmt(1 shl 3, Barcode.FORMAT_CODE_93, "Code 93", "Phiên bản gọn hơn của Code 39."),
-        Fmt(1 shl 4, Barcode.FORMAT_EAN_13, "EAN-13", "Mã vạch 13 số trên hàng hóa bán lẻ."),
-        Fmt(1 shl 5, Barcode.FORMAT_EAN_8, "EAN-8", "Mã vạch 8 số cho sản phẩm nhỏ."),
-        Fmt(1 shl 6, Barcode.FORMAT_UPC_A, "UPC-A", "Mã vạch 12 số của hàng hóa Bắc Mỹ."),
-        Fmt(1 shl 7, Barcode.FORMAT_UPC_E, "UPC-E", "Bản rút gọn của UPC-A."),
-        Fmt(1 shl 8, Barcode.FORMAT_ITF, "ITF (Interleaved 2 of 5)", "Mã vạch số, hay in trên thùng carton."),
-        Fmt(1 shl 9, Barcode.FORMAT_CODABAR, "Codabar", "Mã vạch cũ, dùng ở thư viện, ngân hàng máu, bưu kiện."),
-        Fmt(1 shl 10, Barcode.FORMAT_DATA_MATRIX, "Data Matrix", "Mã vuông rất nhỏ, dùng cho linh kiện, tem nhãn."),
-        Fmt(1 shl 11, Barcode.FORMAT_PDF417, "PDF417", "Mã vạch 2 chiều dạng chồng hàng (thẻ, vé, giấy tờ)."),
-        Fmt(1 shl 12, Barcode.FORMAT_AZTEC, "Aztec", "Mã vuông có hình tâm ở giữa (vé tàu, vé máy bay).")
+        Fmt(1 shl 0, Barcode.FORMAT_QR_CODE, "QR Code", "Mã vuông: chữ, link, số."),
+        Fmt(1 shl 1, Barcode.FORMAT_CODE_128, "Code 128", "Vận đơn, kho, kiện hàng."),
+        Fmt(1 shl 2, Barcode.FORMAT_CODE_39, "Code 39", "Chữ và số, công nghiệp."),
+        Fmt(1 shl 3, Barcode.FORMAT_CODE_93, "Code 93", "Bản gọn của Code 39."),
+        Fmt(1 shl 4, Barcode.FORMAT_EAN_13, "EAN-13", "13 số, hàng bán lẻ."),
+        Fmt(1 shl 5, Barcode.FORMAT_EAN_8, "EAN-8", "8 số, sản phẩm nhỏ."),
+        Fmt(1 shl 6, Barcode.FORMAT_UPC_A, "UPC-A", "12 số, hàng Bắc Mỹ."),
+        Fmt(1 shl 7, Barcode.FORMAT_UPC_E, "UPC-E", "Bản rút gọn UPC-A."),
+        Fmt(1 shl 8, Barcode.FORMAT_ITF, "ITF", "Mã số, thùng carton."),
+        Fmt(1 shl 9, Barcode.FORMAT_CODABAR, "Codabar", "Thư viện, bưu kiện."),
+        Fmt(1 shl 10, Barcode.FORMAT_DATA_MATRIX, "Data Matrix", "Mã vuông nhỏ, linh kiện."),
+        Fmt(1 shl 11, Barcode.FORMAT_PDF417, "PDF417", "Mã chồng hàng: thẻ, vé."),
+        Fmt(1 shl 12, Barcode.FORMAT_AZTEC, "Aztec", "Tâm tròn ở giữa: vé.")
     )
 
     val ALL_MASK: Int = ALL.fold(0) { m, f -> m or f.bit }

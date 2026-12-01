@@ -163,6 +163,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/cardFormats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -277,6 +278,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/cardSound"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

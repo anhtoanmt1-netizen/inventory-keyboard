@@ -50,7 +50,7 @@ object Transfer {
         "dimPercent" to (5..100), "camHeight" to (120..420), "idleOff" to (0..3600), "keyRowDp" to (20..120),
         "keySoundType" to (0..20), "scanFormats" to (1..ScanFormats.ALL_MASK), "keySoundVol" to (0..100), "keyHapticStrength" to (1..100), "clipHeightDp" to (100..600)
     )
-    private val BOOL_KEYS = listOf("sendEnter", "beep", "vibrate", "autoStart", "keepOn", "dim", "keySound", "keyHaptic", "lockScanH", "lockKbH")
+    private val BOOL_KEYS = listOf("sendEnter", "beep", "vibrate", "autoStart", "keepOn", "dim", "keySound", "keyHaptic", "lockScanH", "lockKbH", "lockClipH")
 
     // ------------------------------------------------------------------ tiện ích
     private fun readImage(f: File): ByteArray? = try {

@@ -880,6 +880,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         var startRow = 0
         var startClip = 0
         var locked = false
+        var lastTickPx = 0      // chiều cao (px) ở lần rung gần nhất khi kéo
         handle.setOnTouchListener { v, e ->
             if (e.actionMasked == MotionEvent.ACTION_DOWN) {
                 locked = isHeightLocked()
@@ -893,6 +894,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                     startCam = cameraBox.height
                     startRow = rowHeightPx()
                     startClip = clipPanel?.listHeight ?: dp(230)
+                    lastTickPx = curPanelHeightPx()
                     if (mode == 0) showHint("Kéo lên để tăng, kéo xuống để giảm chiều cao khung quét.")
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -911,6 +913,9 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                         else -> clipPanel?.setListHeight((startClip + dy).toInt().coerceIn(dp(CLIP_MIN), dp(CLIP_MAX)))
                     }
                     updateHeightBar()
+                    // Rung nhẹ mỗi khi giá trị đổi thêm ~3dp (không rung dồn từng px)
+                    val now = curPanelHeightPx()
+                    if (kotlin.math.abs(now - lastTickPx) >= dp(3)) { lastTickPx = now; SeekAssist.tick(this) }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val density = resources.displayMetrics.density
@@ -928,32 +933,37 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         }
     }
 
-    // ----- Hiển thị px / nhập chính xác / khóa chiều cao (riêng từng bảng) -----
-    private fun heightBarActive() = mode == 0 || typing()
+    // ----- Hiển thị px / nhập chính xác / khóa chiều cao (riêng từng bảng: Scan, Bàn phím, Clipboard) -----
+    /** 0 = Scan, 1 = Bàn phím, 2 = Clipboard. */
+    private fun heightKind(): Int = if (mode == 0) 0 else if (typing()) 1 else 2
 
-    private fun isHeightLocked(): Boolean = when {
-        mode == 0 -> prefs.lockScanHeight
-        typing() -> prefs.lockKbHeight
-        else -> false
+    private fun heightName(): String = when (heightKind()) { 0 -> "bảng Scan"; 1 -> "bảng Bàn phím"; else -> "bảng Clipboard" }
+
+    private fun isHeightLocked(): Boolean = when (heightKind()) {
+        0 -> prefs.lockScanHeight
+        1 -> prefs.lockKbHeight
+        else -> prefs.lockClipHeight
     }
 
-    /** Chiều cao hiện tại của bảng đang hiện (px): khung camera, hoặc tổng các hàng phím. */
-    private fun curPanelHeightPx(): Int = when {
-        mode == 0 -> cameraBox.layoutParams.height.let { if (it > 0) it else cameraBox.height }
-        typing() -> {
+    /** Chiều cao hiện tại của bảng đang hiện (px): khung camera, tổng các hàng phím, hoặc vùng danh sách Clipboard. */
+    private fun curPanelHeightPx(): Int = when (heightKind()) {
+        0 -> cameraBox.layoutParams.height.let { if (it > 0) it else cameraBox.height }
+        1 -> {
             val n = panelType.childCount
             if (n == 0) 0 else n * (panelType.getChildAt(0).layoutParams.height.takeIf { it > 0 } ?: rowHeightPx())
         }
-        else -> 0
+        else -> clipPanel?.listHeight ?: 0
+    }
+
+    /** Thông báo ngắn: bảng Scan có dòng gợi ý riêng, hai bảng kia dùng Toast. */
+    private fun heightMsg(msg: String) {
+        if (heightKind() == 0) showHint(msg) else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
     private fun updateHeightBar() {
         if (!::tvHeightPx.isInitialized) return
-        val on = heightBarActive()
-        val vis = if (on) View.VISIBLE else View.INVISIBLE   // INVISIBLE để hàng không đổi chiều cao khi chuyển chế độ
-        tvHeightPx.visibility = vis
-        btnHeightLock.visibility = vis
-        if (!on) return
+        tvHeightPx.visibility = View.VISIBLE
+        btnHeightLock.visibility = View.VISIBLE
         tvHeightPx.text = "${curPanelHeightPx()} px"
         val locked = isHeightLocked()
         btnHeightLock.setImageResource(if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open)
@@ -963,15 +973,14 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     private fun setupHeightControls() {
         btnHeightLock.setOnClickListener {
-            if (mode == 0) prefs.lockScanHeight = !prefs.lockScanHeight
-            else if (typing()) prefs.lockKbHeight = !prefs.lockKbHeight
-            else return@setOnClickListener
+            when (heightKind()) {
+                0 -> prefs.lockScanHeight = !prefs.lockScanHeight
+                1 -> prefs.lockKbHeight = !prefs.lockKbHeight
+                else -> prefs.lockClipHeight = !prefs.lockClipHeight
+            }
             keyHaptic()
-            val name = if (mode == 0) "bảng Scan" else "bảng Bàn phím"
-            val locked = isHeightLocked()
             updateHeightBar()
-            if (mode == 0) showHint(if (locked) "Đã khóa chiều cao $name." else "Đã mở khóa chiều cao $name.")
-            else Toast.makeText(this, if (locked) "Đã khóa chiều cao $name." else "Đã mở khóa chiều cao $name.", Toast.LENGTH_SHORT).show()
+            heightMsg(if (isHeightLocked()) "Đã khóa chiều cao ${heightName()}." else "Đã mở khóa chiều cao ${heightName()}.")
         }
         // Nhấn đúp vào giá trị px để nhập chiều cao mong muốn
         tvHeightPx.setOnClickListener {
@@ -981,38 +990,47 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     }
 
     private fun openHeightInput() {
-        if (!heightBarActive()) return
         if (isHeightLocked()) {
-            val msg = "Chiều cao đang bị khóa. Mở khóa rồi nhập lại."
-            if (mode == 0) showHint(msg) else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            heightMsg("Chiều cao đang bị khóa. Mở khóa rồi nhập lại.")
             return
         }
         val kp = heightKeypad ?: HeightKeypad(this).also { heightKeypad = it }
-        if (mode == 0) {
-            kp.show("Chiều cao bảng Scan", dp(120), dp(420), curPanelHeightPx()) { applyHeightPx(it) }
-        } else {
-            val n = panelType.childCount.coerceAtLeast(1)
-            kp.show("Chiều cao bảng Bàn phím", n * dp(KEY_ROW_MIN), n * dp(KEY_ROW_MAX), curPanelHeightPx()) { applyHeightPx(it) }
+        when (heightKind()) {
+            0 -> kp.show("Chiều cao bảng Scan", dp(120), dp(420), curPanelHeightPx()) { applyHeightPx(it) }
+            1 -> {
+                val n = panelType.childCount.coerceAtLeast(1)
+                kp.show("Chiều cao bảng Bàn phím", n * dp(KEY_ROW_MIN), n * dp(KEY_ROW_MAX), curPanelHeightPx()) { applyHeightPx(it) }
+            }
+            else -> kp.show("Chiều cao bảng Clipboard", dp(CLIP_MIN), dp(CLIP_MAX), curPanelHeightPx()) { applyHeightPx(it) }
         }
     }
 
     /** Đặt chiều cao theo giá trị px đã nhập (cùng giới hạn và cách lưu như khi kéo thanh). */
     private fun applyHeightPx(px: Int) {
         val density = resources.displayMetrics.density
-        if (mode == 0) {
-            val dpv = (px / density).toInt().coerceIn(120, 420)
-            cameraBox.layoutParams.height = dp(dpv)
-            cameraBox.requestLayout()
-            prefs.cameraHeightDp = dpv
-        } else if (typing()) {
-            val n = panelType.childCount
-            if (n > 0) {
-                val h = (px / n).coerceIn(dp(KEY_ROW_MIN), dp(KEY_ROW_MAX))
-                for (i in 0 until n) panelType.getChildAt(i).layoutParams.height = h
-                panelType.requestLayout()
-                prefs.keyRowDp = (h / density / autoRowScale()).toInt().coerceIn(KEY_ROW_MIN, KEY_ROW_MAX)
+        when (heightKind()) {
+            0 -> {
+                val dpv = (px / density).toInt().coerceIn(120, 420)
+                cameraBox.layoutParams.height = dp(dpv)
+                cameraBox.requestLayout()
+                prefs.cameraHeightDp = dpv
+            }
+            1 -> {
+                val n = panelType.childCount
+                if (n > 0) {
+                    val h = (px / n).coerceIn(dp(KEY_ROW_MIN), dp(KEY_ROW_MAX))
+                    for (i in 0 until n) panelType.getChildAt(i).layoutParams.height = h
+                    panelType.requestLayout()
+                    prefs.keyRowDp = (h / density / autoRowScale()).toInt().coerceIn(KEY_ROW_MIN, KEY_ROW_MAX)
+                }
+            }
+            else -> {
+                val h = px.coerceIn(dp(CLIP_MIN), dp(CLIP_MAX))
+                clipPanel?.setListHeight(h)
+                prefs.clipHeightDp = (h / density).toInt().coerceIn(CLIP_MIN, CLIP_MAX)
             }
         }
+        SeekAssist.tick(this)
         updateHeightBar()
     }
 

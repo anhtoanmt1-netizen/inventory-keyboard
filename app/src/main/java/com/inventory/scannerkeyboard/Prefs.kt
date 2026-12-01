@@ -45,6 +45,11 @@ class Prefs(context: Context) {
     /** Khóa chiều cao: mỗi bảng một khóa riêng. Khóa thì thanh kéo / ô nhập px không đổi được chiều cao bảng đó. */
     var lockScanHeight: Boolean get() = getB("lockScanH", false); set(v) = putB("lockScanH", v)
     var lockKbHeight: Boolean get() = getB("lockKbH", false); set(v) = putB("lockKbH", v)
+    var lockClipHeight: Boolean get() = getB("lockClipH", false); set(v) = putB("lockClipH", v)
+
+    /** Thu gọn / mở rộng hai mục trong Cài đặt: "Loại mã được quét" và "Âm thanh gõ phím". */
+    var collapseFormats: Boolean get() = getB("colFormats", false); set(v) = putB("colFormats", v)
+    var collapseSound: Boolean get() = getB("colSound", false); set(v) = putB("colSound", v)
 
     /** Chiều cao khung camera (dp). Mặc định 228 = 190 x 1.2. */
     var cameraHeightDp: Int get() = getI("camHeight", 228); set(v) = putI("camHeight", v)

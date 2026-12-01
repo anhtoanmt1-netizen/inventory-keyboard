@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -78,6 +79,10 @@ class MainActivity : Activity() {
             startActivity(Intent(this, TransferActivity::class.java))
         }
         setupFormats(p)
+        makeCollapsible(findViewById(R.id.cardFormats), { p.collapseFormats }, { p.collapseFormats = it },
+            { "Đang bật ${ScanFormats.count(p.scanFormats)}/${ScanFormats.ALL.size} loại" })
+        makeCollapsible(findViewById(R.id.cardSound), { p.collapseSound }, { p.collapseSound = it },
+            { if (!p.keySound) "Đang tắt" else "Kiểu ${p.keySoundType + 1} · ${p.keySoundVolume}%" })
         setupDevUnlock(p)
         setupGuide()
         setupAutoSave()
@@ -129,25 +134,34 @@ class MainActivity : Activity() {
         val list = findViewById<LinearLayout>(R.id.soundList)
         val d = resources.displayMetrics.density
         soundRows.clear()
-        KeySound.NAMES.forEachIndexed { i, name ->
-            val tv = TextView(this).apply {
-                text = "▶  ${i + 1}. $name"
-                textSize = 14f
-                gravity = Gravity.CENTER_VERTICAL
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
-                setBackgroundResource(R.drawable.bg_toggle)
-                isClickable = true
-                setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (46 * d).toInt())
-                    .apply { topMargin = (6 * d).toInt() }
-                setOnClickListener {
-                    p.keySoundType = i
-                    markSound(i)
-                    ensureSound()?.play(i, p.keySoundVolume)
+        list.removeAllViews()
+        // Hai cột đối xứng: mỗi ô một kiểu âm thanh, chữ căn giữa, cùng chiều cao
+        KeySound.NAMES.withIndex().chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { col, (i, name) ->
+                val tv = TextView(this).apply {
+                    text = "▶  ${i + 1}. $name"
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setSingleLine()
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
+                    setBackgroundResource(R.drawable.bg_toggle)
+                    isClickable = true
+                    setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
+                    setOnClickListener {
+                        p.keySoundType = i
+                        markSound(i)
+                        ensureSound()?.play(i, p.keySoundVolume)
+                    }
                 }
+                soundRows.add(tv)
+                row.addView(tv, LinearLayout.LayoutParams(0, (44 * d).toInt(), 1f).apply {
+                    if (col == 0) marginEnd = (4 * d).toInt() else marginStart = (4 * d).toInt()
+                })
             }
-            soundRows.add(tv)
-            list.addView(tv)
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { marginStart = (4 * d).toInt() })
+            list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (6 * d).toInt() })
         }
         markSound(p.keySoundType)
         ensureSound() // nạp sẵn để lần nghe thử đầu tiên không bị lỡ
@@ -169,22 +183,39 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ Tùy chọn cho nhà phát triển (ẩn)
     private var logoTaps = 0
-    /** Danh sách loại mã được quét: mỗi loại một công tắc, lưu và áp dụng ngay; luôn giữ lại ít nhất một loại. */
+    /**
+     * Danh sách loại mã được quét, chia 2 cột đối xứng: mỗi loại một ô (tên + công tắc, mô tả nhỏ bên dưới).
+     * Lưu và áp dụng ngay khi gạt; luôn giữ lại ít nhất một loại.
+     */
     private fun setupFormats(p: Prefs) {
         val host = findViewById<LinearLayout>(R.id.formatHost)
         val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
         host.removeAllViews()
         val switches = ArrayList<Pair<ScanFormats.Fmt, android.widget.Switch>>()
         fun refresh() {
             val mask = p.scanFormats
             switches.forEach { (f, s) ->
                 val want = (mask and f.bit) != 0
-                if (s.isChecked != want) { s.setOnCheckedChangeListener(null); s.isChecked = want; s.tag?.let { l -> s.setOnCheckedChangeListener(l as CompoundButton.OnCheckedChangeListener) } }
+                if (s.isChecked != want) {
+                    val l = s.tag as? CompoundButton.OnCheckedChangeListener
+                    s.setOnCheckedChangeListener(null); s.isChecked = want; s.setOnCheckedChangeListener(l)
+                }
             }
         }
-        for (f in ScanFormats.ALL) {
-            val row = UiKit.switchRow(this, f.name, f.desc, { (p.scanFormats and f.bit) != 0 }) { }
-            val sw = row.getChildAt(1) as android.widget.Switch
+        fun cell(f: ScanFormats.Fmt): LinearLayout {
+            val c = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_cell)
+                setPadding(dp(10), dp(8), dp(8), dp(8))
+                minimumHeight = dp(62)
+            }
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(TextView(this).apply {
+                text = f.name; textSize = 13f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
+                setTypeface(null, Typeface.BOLD); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val sw = android.widget.Switch(this).apply { isChecked = (p.scanFormats and f.bit) != 0 }
             val l = CompoundButton.OnCheckedChangeListener { _, on ->
                 val cur = p.scanFormats
                 val next = if (on) cur or f.bit else cur and f.bit.inv()
@@ -196,19 +227,70 @@ class MainActivity : Activity() {
             sw.tag = l
             sw.setOnCheckedChangeListener(l)
             switches.add(f to sw)
-            host.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * d).toInt() })
+            top.addView(sw)
+            c.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            c.addView(TextView(this).apply {
+                text = f.desc; textSize = 11f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
+            return c
+        }
+        ScanFormats.ALL.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            pair.forEachIndexed { i, f ->
+                row.addView(cell(f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                    .apply { if (i == 0) marginEnd = dp(4) else marginStart = dp(4) })
+            }
+            // Số loại lẻ: ô trống ở cột phải để cả hai cột luôn bằng nhau
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { marginStart = dp(4) })
+            host.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun small(text: String, click: () -> Unit) = TextView(this).apply {
-            this.text = text; textSize = 13f; gravity = android.view.Gravity.CENTER; setTextColor(android.graphics.Color.WHITE)
+            this.text = text; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.WHITE)
             setTypeface(null, Typeface.BOLD); setBackgroundResource(R.drawable.bg_btn_secondary); isClickable = true
             setOnClickListener { click() }
         }
         btns.addView(small("BẬT TẤT CẢ") { p.scanFormats = ScanFormats.ALL_MASK; refresh() },
-            LinearLayout.LayoutParams(0, (42 * d).toInt(), 1f).apply { setMargins(0, 0, (4 * d).toInt(), 0) })
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(4) })
         btns.addView(small("CHỈ MÃ PHỔ BIẾN") { p.scanFormats = ScanFormats.ALL[0].bit or ScanFormats.ALL[1].bit or ScanFormats.ALL[4].bit; refresh() },
-            LinearLayout.LayoutParams(0, (42 * d).toInt(), 1f).apply { setMargins((4 * d).toInt(), 0, 0, 0) })
-        host.addView(btns, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * d).toInt() })
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
+        host.addView(btns, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+    }
+
+    /**
+     * Biến một thẻ cài đặt thành thẻ thu gọn / mở rộng: phần tiêu đề (con đầu tiên của thẻ) thêm mũi tên ở bên phải;
+     * chạm vào hàng tiêu đề để ẩn / hiện toàn bộ phần còn lại. Trạng thái được nhớ giữa các lần mở.
+     */
+    private fun makeCollapsible(card: LinearLayout, get: () -> Boolean, set: (Boolean) -> Unit, summary: () -> String) {
+        val d = resources.displayMetrics.density
+        val title = card.getChildAt(0) as TextView
+        card.removeViewAt(0)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isClickable = true }
+        row.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val sum = TextView(this).apply {
+            textSize = 11f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted)); setSingleLine()
+            ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.END
+        }
+        row.addView(sum, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = (10 * d).toInt(); marginEnd = (6 * d).toInt() })
+        val arrow = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_down)
+            setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.muted))
+        }
+        row.addView(arrow, LinearLayout.LayoutParams((26 * d).toInt(), (26 * d).toInt()))
+        card.addView(row, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        fun render(collapsed: Boolean, animate: Boolean) {
+            if (animate) android.transition.TransitionManager.beginDelayedTransition(card)
+            for (i in 1 until card.childCount) card.getChildAt(i).visibility = if (collapsed) View.GONE else View.VISIBLE
+            sum.text = if (collapsed) summary() else ""
+            val rot = if (collapsed) 0f else 180f      // mũi tên xuống = đang thu gọn (chạm để mở); lên = đang mở
+            if (animate) arrow.animate().rotation(rot).setDuration(180L).start() else arrow.rotation = rot
+        }
+        render(get(), false)
+        row.setOnClickListener {
+            val now = !get()
+            set(now)
+            render(now, true)
+        }
     }
 
     private var lastLogoTap = 0L

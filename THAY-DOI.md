@@ -101,3 +101,9 @@ Chưa biên dịch trong môi trường soạn thảo (không có Android SDK): 
 ## Bản 2.7.1: tinh chỉnh thanh kéo chiều cao
 - Thanh kéo dài thêm 25% (52dp lên 65dp) và nằm đúng GIỮA bàn phím: hai bên (ô px và nút khóa) chiếm đúng 52dp mỗi bên.
 - Ô hiển thị px thu nhỏ khoảng 30% (43x14dp, chữ 7sp) và bàn phím số nhập chiều cao thu nhỏ khoảng 30%.
+
+## Bản 2.8
+- **Rung khi kéo chiều cao**: rung nhẹ mỗi khi giá trị đổi thêm ~3dp (theo công tắc và cường độ trong mục "Rung khi chạm / gõ phím"), cũng rung khi nhập px xong.
+- **Bảng Clipboard** có đủ px, nhấn đúp nhập, khóa riêng (`lockClipH`, có trong Xuất / Nhập). Giờ cả 3 bảng đều dùng chung hàng điều khiển; px của Clipboard là chiều cao vùng danh sách.
+- **Cài đặt**: hai mục "Loại mã được quét" và "Âm thanh gõ phím" có mũi tên thu gọn / mở rộng (nhớ trạng thái; khi thu gọn hiện tóm tắt, vd "Đang bật 13/13 loại").
+- **Hai cột đối xứng**: các loại mã thành lưới 2 cột (tên + công tắc, mô tả ngắn bên dưới, mô tả đã rút gọn); các kiểu âm thanh cũng 2 cột. Số lẻ thì cột phải để ô trống nên hai cột luôn bằng nhau. Mọi chức năng giữ nguyên.
