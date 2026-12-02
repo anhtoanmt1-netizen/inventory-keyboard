@@ -97,16 +97,16 @@ data class ScanLayout(
         const val MAX_PER_ROW = 10
 
         // Mặc định của từng khu vực: giữ đúng giao diện ban đầu
-        val DEFAULT_TOP_STYLE = AreaStyle(perRow = 7)
-        val DEFAULT_BOTTOM_STYLE = AreaStyle(perRow = 6, padTopDp = 6)
-        val DEFAULT_TOOLS_STYLE = AreaStyle(perRow = 10, grid = false, padBottomDp = 6)
+        val DEFAULT_TOP_STYLE = AreaStyle(perRow = 7, widthDp = 65, heightDp = 50, gapDp = 0, rowGapDp = 12, grid = false)
+        val DEFAULT_BOTTOM_STYLE = AreaStyle(perRow = 6, widthDp = 96, heightDp = 50, gapDp = 0, rowGapDp = 4, grid = false, padTopDp = 4)
+        val DEFAULT_TOOLS_STYLE = AreaStyle(perRow = 5, widthDp = 61, heightDp = 44, gapDp = 0, rowGapDp = 4, grid = false, padBottomDp = 0)
 
         const val AREA_TOP = 0
         const val AREA_BOTTOM = 1
         const val AREA_TOOLS = 2
 
         val DEFAULT_TOP = listOf("tools", "scan", "type", "clip", "settings", "switch", "hide")
-        val DEFAULT_BOTTOM = listOf("cam", "flash", "keepOn", "dim", "del", "enter")
+        val DEFAULT_BOTTOM = listOf("cam", "flash", "keepOn", "dim", "enter", "del")
         val DEFAULT_TOOLS = listOf("autoEnter", "sound", "soundPick")
 
         /** Mọi nút có trên bàn phím; mỗi nút xuất hiện đúng một lần ở một trong ba khu vực. */

@@ -199,7 +199,14 @@ object ThemeStore {
     fun raw(ctx: Context): String =
         ctx.applicationContext.getSharedPreferences(SP, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
 
-    fun load(ctx: Context): ThemeState = parse(raw(ctx))
+    /** Đọc giao diện đã lưu; chưa lưu gì thì trả về giao diện gốc của ứng dụng (xem [DefaultTheme]). */
+    fun load(ctx: Context): ThemeState = parseOrDefault(raw(ctx))
+
+    /** Như [parse] nhưng dữ liệu trống / hỏng không có giao diện nào thì dùng giao diện gốc. */
+    fun parseOrDefault(text: String?): ThemeState {
+        val st = parse(text)
+        return if (st.themes.isEmpty()) DefaultTheme.state() else st
+    }
 
     fun save(ctx: Context, st: ThemeState) {
         ctx.applicationContext.getSharedPreferences(SP, Context.MODE_PRIVATE).edit().putString(KEY, toJson(st)).apply()
@@ -239,7 +246,15 @@ object ThemeStore {
     fun newId(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + (0..999).random()
 
     // ---- ảnh nền ----
-    fun imageDir(ctx: Context): File = File(ctx.applicationContext.filesDir, "theme_images").apply { mkdirs() }
+    fun imageDir(ctx: Context): File {
+        val dir = File(ctx.applicationContext.filesDir, "theme_images").apply { mkdirs() }
+        // Ảnh phím Space của giao diện gốc đi kèm ứng dụng: chép ra thư mục này nếu chưa có
+        val f = File(dir, DefaultTheme.IMAGE)
+        if (!f.exists()) try {
+            ctx.applicationContext.resources.openRawResource(R.raw.default_space).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        } catch (_: Throwable) { }
+        return dir
+    }
 
     /** Xóa các file ảnh không còn giao diện nào dùng. */
     fun cleanupImages(ctx: Context, st: ThemeState) {
@@ -250,7 +265,7 @@ object ThemeStore {
                 t.kb.bgImage?.let { used.add(it) }
                 t.space.image?.let { used.add(it) }
             }
-            imageDir(ctx).listFiles()?.forEach { if (it.name !in used) it.delete() }
+            imageDir(ctx).listFiles()?.forEach { if (it.name !in used && it.name != DefaultTheme.IMAGE) it.delete() }
         } catch (_: Throwable) { }
     }
 }

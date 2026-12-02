@@ -30,6 +30,9 @@ object ScanFormats {
 
     val ALL_MASK: Int = ALL.fold(0) { m, f -> m or f.bit }
 
+    /** Mặc định: QR Code, Code 128 và Aztec. */
+    const val DEFAULT_MASK: Int = (1 shl 0) or (1 shl 1) or (1 shl 12)
+
     fun isAll(mask: Int) = (mask and ALL_MASK) == ALL_MASK
 
     fun count(mask: Int) = ALL.count { (it.bit and mask) != 0 }

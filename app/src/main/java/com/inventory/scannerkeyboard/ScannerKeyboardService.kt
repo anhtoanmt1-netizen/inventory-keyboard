@@ -1328,7 +1328,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         val raw = ThemeStore.raw(this)
         if (raw == themeRaw) return false
         themeRaw = raw
-        val t = ThemeStore.parse(raw).current()
+        val t = ThemeStore.parseOrDefault(raw).current()
         styleScan = t?.scan ?: PanelStyle()
         styleKb = t?.kb ?: PanelStyle()
         spaceStyle = t?.space ?: SpaceStyle()

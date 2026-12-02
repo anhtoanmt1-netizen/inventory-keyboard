@@ -57,7 +57,7 @@ class ThemeActivity : Activity() {
         prefs = Prefs(this)
         var st = ThemeStore.load(this)
         if (st.themes.isEmpty()) {
-            val t = KbTheme(ThemeStore.newId(), "Giao diện 1")
+            val t = DefaultTheme.theme
             st = ThemeState(t.id, listOf(t))
             ThemeStore.save(this, st)
         } else if (st.current()?.id != st.active) {
@@ -581,7 +581,7 @@ class ThemeActivity : Activity() {
         }
 
         g.addView(button("KHÔI PHỤC PHÍM SPACE", false) {
-            editSpace { SpaceStyle() }
+            editSpace { DefaultTheme.space }
             ThemeStore.cleanupImages(this, state)
             SpaceRender.forget()
             rebuildEditor()
@@ -605,7 +605,7 @@ class ThemeActivity : Activity() {
     }
 
     private fun addTheme(name: String, from: KbTheme?) {
-        val t = KbTheme(ThemeStore.newId(), name, from?.scan ?: PanelStyle(), from?.kb ?: PanelStyle(), from?.space ?: SpaceStyle())
+        val t = KbTheme(ThemeStore.newId(), name, from?.scan ?: DefaultTheme.scan, from?.kb ?: DefaultTheme.kb, from?.space ?: DefaultTheme.space)
         state = ThemeState(t.id, state.themes + t)
         ThemeStore.save(this, state)
         refreshAll()
@@ -650,8 +650,8 @@ class ThemeActivity : Activity() {
                 "\" sẽ trở về ban đầu. Các giao diện khác, dữ liệu và chức năng khác của ứng dụng không bị ảnh hưởng.")
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Khôi phục") { _, _ ->
-                edit { PanelStyle() }
-                if (panel == 1) prefs.keyRowDp = 50
+                edit { if (panel == 1) DefaultTheme.kb else DefaultTheme.scan }
+                if (panel == 1) prefs.keyRowDp = Prefs.DEFAULT_KEY_ROW_DP
                 ThemeStore.cleanupImages(this, state)
                 ThemeImages.forget()
                 rebuildEditor()

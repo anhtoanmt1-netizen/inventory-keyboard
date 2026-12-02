@@ -25,18 +25,18 @@ import kotlin.math.sin
 /** Kiểu chữ và hiệu ứng của dòng "Created by". Mặc định tái tạo đúng dòng chữ gốc. */
 data class CreditStyle(
     val text: String = DEFAULT_TEXT,
-    val sizeSp: Int = 10,                   // 6..30
+    val sizeSp: Int = 12,                   // 6..30
     val color: Int = 0xFFEE4D2D.toInt(),
     val color2: Int = 0xFFFFD166.toInt(),   // màu thứ hai (chuyển màu)
     val fontFamily: Int = 0,                // xem ThemeRender.FAMILY_NAMES
-    val weight: Int = 500,                  // 300..800
-    val textStyle: Int = 0,                 // 0 thường, 1 đậm, 2 nghiêng, 3 đậm nghiêng
+    val weight: Int = 540,                  // 300..800
+    val textStyle: Int = 1,                 // 0 thường, 1 đậm, 2 nghiêng, 3 đậm nghiêng
     val underline: Boolean = false,
     val caps: Int = 0,                      // 0 giữ nguyên, 1 IN HOA, 2 in thường
-    val letterSpacing: Int = 0,             // x0.01 em, -5..50
+    val letterSpacing: Int = 1,             // x0.01 em, -5..50
     val align: Int = 1,                     // 0 trái, 1 giữa, 2 phải
     val alpha: Int = 100,                   // độ đặc 10..100
-    val anim: Int = 0,                      // xem ANIM_NAMES
+    val anim: Int = 12,                      // xem ANIM_NAMES
     val speed: Int = 50,                    // tốc độ chạy / xuất hiện 1..100
     val repeat: Boolean = true,             // hiệu ứng xuất hiện lặp lại sau một lúc nghỉ
     val glow: Int = 0,                      // bán kính quầng sáng 0..20 dp
@@ -44,8 +44,8 @@ data class CreditStyle(
     val glowPulse: Boolean = false,         // quầng sáng thở
     val outline: Int = 0,                   // độ dày viền chữ 0..6 (x0.5 dp)
     val outlineColor: Int = 0xFFFFFFFF.toInt(),
-    val light: Int = 0,                     // bit: 1 vệt sáng quét, 2 cầu vồng, 4 chuyển màu, 8 nhấp nháy
-    val lightSpeed: Int = 50,               // tốc độ hiệu ứng ánh sáng 1..100
+    val light: Int = 1,                     // bit: 1 vệt sáng quét, 2 cầu vồng, 4 chuyển màu, 8 nhấp nháy
+    val lightSpeed: Int = 55,               // tốc độ hiệu ứng ánh sáng 1..100
     val shadow: Int = 0,                    // bóng đổ 0..8
     val shadowColor: Int = 0xB3000000.toInt()
 ) {

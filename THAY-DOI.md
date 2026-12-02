@@ -114,3 +114,11 @@ Chưa biên dịch trong môi trường soạn thảo (không có Android SDK): 
 
 ## Bản 2.9.1
 - **Chọn chữ ở bảng xem văn bản Clipboard**: cách dùng chọn chữ của hệ thống (`setTextIsSelectable`) không hiện hai mốc và thanh công cụ trong cửa sổ phụ của bộ gõ. Đã thay bằng `SelectTextView`, tự vẽ vùng chọn và hai mốc kéo được ngay trong view: giữ vào chữ để chọn một từ (kéo tiếp để mở rộng), kéo mốc trái / phải để chỉnh đoạn tùy ý (mốc có thể vượt qua nhau, tự cuộn khi kéo sát mép), chạm ra chỗ khác để bỏ chọn; vuốt nhanh vẫn cuộn bình thường. Có thêm nút "Chọn hết" và "Bỏ chọn". "Sao chép" chép đoạn đang chọn, không chọn thì chép cả nội dung.
+
+## 2.10 — Cài đặt & giao diện gốc mới
+Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) làm mặc định của ứng dụng:
+- Cài đặt: chống trùng 800ms, trễ quét 200ms, rung 80ms, trễ Enter 40ms, cao camera 214dp, cao hàng phím 54dp, cao Clipboard 225dp, âm phím kiểu 3 âm lượng 30%, khóa cả 3 chiều cao, loại mã quét mặc định: QR + Code 128 + Aztec.
+- Bố cục nút SCAN: cột trên/dưới/công cụ theo bản xuất (thứ tự dưới: cam, flash, keepOn, dim, enter, del).
+- "Created by": văn bản, màu, hiệu ứng (anim 12, sáng quét) theo bản xuất.
+- Giao diện "Giao diện 1 (gốc)" gồm 2 bảng Scan/Bàn phím riêng và phím Space có ảnh "SPX" (res/raw/default_space.jpg).
+- Áp dụng khi cài mới, chưa lưu giao diện, hoặc bấm "Khôi phục mặc định". Máy đã cài giữ giá trị đang lưu.
