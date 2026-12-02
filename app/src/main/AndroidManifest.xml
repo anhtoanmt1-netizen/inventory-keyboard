@@ -33,6 +33,11 @@
             android:name=".ThemeActivity"
             android:exported="false" />
 
+        <!-- Hiệu ứng thanh dock: nền kính + đèn rọi cho hàng trên, hàng dưới, nhóm Công cụ (lưu riêng từng nhóm) -->
+        <activity
+            android:name=".DockActivity"
+            android:exported="false" />
+
         <!-- Xuất / nhập giao diện và cài đặt bằng file hoặc mã QR -->
         <activity
             android:name=".TransferActivity"

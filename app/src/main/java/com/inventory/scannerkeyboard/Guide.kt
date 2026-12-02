@@ -294,7 +294,7 @@ private class GuideBuilder(private val a: Activity, private val host: LinearLayo
             "Thanh dock đèn rọi",
             "• Mỗi nhóm nút (hàng trên, hàng dưới, Công cụ) là một thanh kính; đèn rọi sáng ở nút đang bật: chế độ hiện tại, camera, flash, luôn sáng, tự Enter, âm thanh.\n" +
                 "• Nút hành động như Xóa, Enter sáng thoáng khi chạm; ánh sáng nhẹ đi theo ngón tay.\n" +
-                "• Hình dạng, nhãn, kiểu đèn (tắt rồi sáng / trượt), màu đèn, cường độ chỉnh riêng từng nhóm trong Tùy chỉnh nút Scan; tắt dock để về kiểu nút cũ.",
+                "• Hình dạng, nhãn, kiểu đèn (tắt rồi sáng / trượt), màu đèn, cường độ chỉnh riêng từng nhóm trong Cài đặt › Hiệu ứng thanh dock (có xem trước, lưu và áp dụng riêng); tắt dock để về kiểu nút cũ.",
             "Chức năng các nút không đổi khi bật hay tắt dock.",
             DockMock(a, scanSt, lay.topStyle.dock.copy(enabled = true, labels = DockStyle.LABELS_ACTIVE))
         )

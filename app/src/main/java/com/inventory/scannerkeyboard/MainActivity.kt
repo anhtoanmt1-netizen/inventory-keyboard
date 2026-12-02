@@ -75,6 +75,9 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.btnTheme).setOnClickListener {
             startActivity(Intent(this, ThemeActivity::class.java))
         }
+        findViewById<TextView>(R.id.btnDock).setOnClickListener {
+            startActivity(Intent(this, DockActivity::class.java))
+        }
         findViewById<TextView>(R.id.btnTransfer).setOnClickListener {
             startActivity(Intent(this, TransferActivity::class.java))
         }
