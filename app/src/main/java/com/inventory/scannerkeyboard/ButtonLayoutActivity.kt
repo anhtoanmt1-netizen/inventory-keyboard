@@ -331,7 +331,7 @@ class ButtonLayoutActivity : Activity() {
         seekRow(g, "Dịch ngang", -80, 80, { st().offsetXDp }, "dp", { v -> if (v == 0) "giữa" else if (v < 0) "trái ${-v} dp" else "phải $v dp" }) { v -> editStyle(a) { it.copy(offsetXDp = v) } }
 
         g.addView(TextView(this).apply {
-            text = "Hiệu ứng thanh dock (nền kính, đèn rọi) của nhóm này chỉnh riêng ở Cài đặt › Hiệu ứng thanh dock."
+            text = "Hiệu ứng thanh dock (nền kính, đèn rọi) của nhóm này chỉnh riêng trong Tùy chọn cho nhà phát triển (mục ẩn) › Tùy chỉnh hiệu ứng dock."
             textSize = 11f; setTextColor(col(R.color.muted)); setPadding(0, dp(14), 0, 0)
         })
 

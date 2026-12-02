@@ -17,7 +17,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * Tùy chọn cho nhà phát triển (ẩn, mở bằng cách nhấn liên tiếp 5 lần vào logo SPX ở màn hình cài đặt).
- * Cho phép chỉnh dòng "Created by" ở cuối bàn phím: nội dung, định dạng chữ, hiệu ứng xuất hiện / chuyển động,
+ * Có lối vào màn hình "Hiệu ứng thanh dock" (DockActivity). Cho phép chỉnh dòng "Created by" ở cuối bàn phím: nội dung, định dạng chữ, hiệu ứng xuất hiện / chuyển động,
  * viền phát sáng và các hiệu ứng ánh sáng. Mọi thay đổi lưu ngay và có xem trước trực tiếp.
  */
 object DevOptions {
@@ -121,7 +121,14 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
         card.addView(TextView(a).apply {
             text = "TÙY CHỌN CHO NHÀ PHÁT TRIỂN"; textSize = 12f; setTextColor(col(R.color.accent)); setTypeface(null, Typeface.BOLD); letterSpacing = 0.08f
         })
-        note("Tùy chỉnh dòng chữ \"Created by\" ở cuối bàn phím. Mọi thay đổi lưu ngay. Nhấn liên tiếp 5 lần vào logo SPX để ẩn mục này.")
+        note("Gồm lối vào Hiệu ứng thanh dock và tùy chỉnh dòng chữ \"Created by\" ở cuối bàn phím. Mục \"Created by\" lưu ngay khi chỉnh. Nhấn liên tiếp 5 lần vào logo SPX để ẩn cả mục này.")
+
+        // Lối vào màn hình "Hiệu ứng thanh dock" (chỉ có ở đây, ẩn cùng Tùy chọn cho nhà phát triển)
+        section("HIỆU ỨNG THANH DOCK")
+        note("Nền kính và đèn rọi cho Hàng trên, Hàng dưới và Nhóm Công cụ. Mỗi nhóm có tùy chỉnh riêng, có xem trước và nút lưu, áp dụng riêng.")
+        card.addView(button("TÙY CHỈNH HIỆU ỨNG DOCK", true) {
+            a.startActivity(android.content.Intent(a, DockActivity::class.java))
+        }, lp(MATCH, dp(46)).apply { topMargin = dp(10) })
 
         // Xem trước (nền tối giống bàn phím)
         val pv = FrameLayout(a).apply {
@@ -134,7 +141,7 @@ private class DevPanel(private val a: Activity, private val host: LinearLayout, 
         card.addView(pv, lp(MATCH, WRAP).apply { topMargin = dp(12) })
 
         // ---- Nội dung ----
-        section("NỘI DUNG")
+        section("DÒNG CHỮ \"CREATED BY\": NỘI DUNG")
         tvText = TextView(a).apply {
             textSize = 14f; setTextColor(col(R.color.text)); isClickable = true
             setBackgroundResource(R.drawable.bg_toggle); setPadding(dp(12), dp(12), dp(12), dp(12))

@@ -270,24 +270,6 @@
                 style="@style/SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="HIỆU ỨNG THANH DOCK" />
-
-            <TextView style="@style/SettingDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Nền kính và đèn rọi cho Hàng trên, Hàng dưới và Nhóm Công cụ. Mỗi nhóm có tùy chỉnh riêng, có xem trước và nút lưu, áp dụng riêng." />
-            <TextView android:id="@+id/btnDock" style="@style/BtnPrimary" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:text="TÙY CHỈNH HIỆU ỨNG DOCK" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                style="@style/SectionTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
                 android:text="TIẾT KIỆM PIN" />
 
             <TextView style="@style/SettingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Tự tắt camera khi không quét (giây)" />
