@@ -116,6 +116,11 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private var scanButtonViews: List<View> = emptyList()   // nút ở hàng dưới
     private var topViews: List<View> = emptyList()          // nút ở hàng trên
     private var toolViews: List<View> = emptyList()         // nút trong nhóm Công cụ
+    private var dockTop: DockDrawable? = null               // thanh dock đèn rọi của hàng trên (null = dock tắt)
+    private var dockBottom: DockDrawable? = null            // ... của hàng dưới
+    private var dockTools: DockDrawable? = null             // ... của nhóm Công cụ
+    private var dockLabels: Map<View, String> = emptyMap()
+    private var dockCustom: Set<View> = emptySet()
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -579,9 +584,47 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         // Khoảng cách phía trên / dưới của từng khu vực (mỗi khu vực có bộ thông số riêng)
         ScanButtons.applyAreaPads(this, lay, topArea, btnArea, gapBelowCamera)
         applyFxStyles()
+        applyDocks(lay)
         renderTools()
         layoutSig = json
         updateUi()
+    }
+
+    /**
+     * Dựng lớp dock (kính + đèn rọi + nhãn) cho từng khu vực theo cấu hình dock RIÊNG của khu vực đó.
+     * Khu vực tắt dock thì không có lớp phủ và giữ đúng kiểu nút cũ.
+     */
+    private fun applyDocks(lay: ScanLayout) {
+        val labels = HashMap<View, String>()
+        for ((k, v) in btnMap) labels[v] = ScanLayout.SHORT_LABELS[k] ?: (ScanLayout.LABELS[k] ?: k)
+        val custom = HashSet<View>()
+        for (k in customKeys) btnMap[k]?.let { custom.add(it) }
+        dockLabels = labels
+        dockCustom = custom
+        dockTop = setupDock(dockTop, topArea, lay, ScanLayout.AREA_TOP)
+        dockBottom = setupDock(dockBottom, btnArea, lay, ScanLayout.AREA_BOTTOM)
+        dockTools = setupDock(dockTools, toolsBox, lay, ScanLayout.AREA_TOOLS)
+    }
+
+    private fun setupDock(old: DockDrawable?, host: View, lay: ScanLayout, area: Int): DockDrawable? {
+        old?.release()
+        val st = lay.styleOf(area)
+        if (!st.dock.enabled) {
+            if (area == ScanLayout.AREA_TOOLS) host.setBackgroundResource(R.drawable.bg_flyout) else host.background = null
+            return null
+        }
+        val dk = DockDrawable(host)
+        dk.configure(st.dock, styleScan, area == ScanLayout.AREA_TOOLS, st.rowGapDp)
+        dk.setRows(ScanButtons.rowsOf(lay, area, btnMap), dockLabels, dockCustom)
+        host.background = dk
+        return dk
+    }
+
+    private fun dockOf(v: View): DockDrawable? = when {
+        dockTop?.owns(v) == true -> dockTop
+        dockBottom?.owns(v) == true -> dockBottom
+        dockTools?.owns(v) == true -> dockTools
+        else -> null
     }
 
     /** Kiểu của các nút Scan: theo giao diện, riêng bo góc có thể do người dùng chọn trong Tùy chỉnh nút Scan. */
@@ -644,8 +687,9 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private fun renderTools() {
         if (!::toolsRow.isInitialized) return
         toolsRow.removeAllViews()
-        if (toolsMode == 1) { renderSoundPicker(); return }
+        if (toolsMode == 1) { renderSoundPicker(); dockChips(); return }
         ScanButtons.fillTools(this, toolsRow, curLay, btnMap)
+        dockTools?.setRows(ScanButtons.rowsOf(curLay, ScanLayout.AREA_TOOLS, btnMap), dockLabels, dockCustom)
         if (toolViews.isEmpty()) {
             toolsRow.addView(TextView(this).apply {
                 text = "Nhóm Công cụ đang trống. Thêm nút trong Tùy chỉnh nút Scan."
@@ -658,6 +702,15 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     private fun openSoundPicker() {
         if (flyoutOpen) { toolsMode = 1; refreshToolsPanel() } else openFlyout(1)
+    }
+
+    /** Dải chọn nhanh âm thanh khi dock bật: các ô trong suốt, ô đang dùng sáng đèn như các nút khác. */
+    private fun dockChips() {
+        val dk = dockTools ?: return
+        val chips = ArrayList<View>()
+        for (i in 0 until toolsRow.childCount) chips.add(toolsRow.getChildAt(i))
+        for (c in chips) c.background = ScanButtons.dockItemBg(this, styleScan)
+        dk.setRows(listOf(chips), emptyMap(), emptySet())
     }
 
     /** Dải chọn nhanh âm thanh: nút quay lại và 8 kiểu âm thanh đánh số, chạm để chọn và nghe thử ngay. */
@@ -696,12 +749,14 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     /** Chạm xuống: hiệu ứng theo giao diện (nhún, gợn sóng, hạt sáng...) hoặc nhún mặc định nếu không thuộc bảng nào. */
     private fun touchDown(v: View, e: MotionEvent) {
+        dockOf(v)?.touch(v, e.x, e.y, true)
         val fx = fxOf(v)
         if (fx != null) fx.down(v, e.x, e.y)
         else v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).start()
     }
 
     private fun touchUp(v: View) {
+        dockOf(v)?.touch(v, 0f, 0f, false)
         val fx = fxOf(v)
         if (fx != null) fx.up(v)
         else v.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
@@ -715,6 +770,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                     keyHaptic()
                     touchDown(v, e)
                 }
+                MotionEvent.ACTION_MOVE -> dockOf(v)?.moveTouch(v, e.x, e.y)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touchUp(v)
             }
             false
@@ -1105,6 +1161,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         if ("sound" !in customKeys) btnMap["sound"]?.setImageResource(if (prefs.keySound) R.drawable.ic_volume else R.drawable.ic_volume_off)
         if ("tools" !in customKeys) btnMap["tools"]?.setImageResource(if (flyoutOpen) R.drawable.ic_close else R.drawable.ic_tune)
         overlay.active = scanning
+        dockTop?.sync(); dockBottom?.sync(); dockTools?.sync()   // đèn rọi bám đúng trạng thái bật / tắt của từng nút
     }
 
     /** Màn hình luôn sáng + giảm độ sáng (áp dụng khi bàn phím đang hiện). */
@@ -1210,6 +1267,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         clipViewer?.dismiss()
         heightKeypad?.dismiss()
         if (::toolsBox.isInitialized) hideToolsPanel()
+        dockTop?.release(); dockBottom?.release(); dockTools?.release()
         ioExec.shutdown()
         super.onDestroy()
     }

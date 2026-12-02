@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -67,6 +68,50 @@ private class ScanMock(ctx: Context) : View(ctx) {
         p.strokeWidth = 2f * d
         p.color = 0xCCFF5A5A.toInt()
         c.drawLine(l + 4f * d, h / 2f, r - 4f * d, h / 2f, p)
+    }
+}
+
+/** Thanh dock đèn rọi minh họa: kính, đèn ở nút đang chọn, biểu tượng và nhãn (dùng chung bộ vẽ với bàn phím thật). */
+private class DockMock(ctx: Context, private val st: PanelStyle, private val ds: DockStyle) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d = ctx.resources.displayMetrics.density
+    private val bar = RectF()
+    private val path = Path()
+    private val keys = listOf("tools", "scan", "type", "clip", "settings")
+    private val names = listOf("Công cụ", "Quét", "Bàn phím", "Clipboard", "Cài đặt")
+    private val litIndex = 1
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension((260 * d).toInt(), (60 * d).toInt())
+    }
+
+    override fun onDraw(c: Canvas) {
+        val cols = DockLook.colors(st, ds)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        bar.set(1f * d, 1f * d, w - 1f * d, h - 1f * d)
+        val rad = DockPaint.radiusFor(ds.shape, bar.height(), d)
+        DockPaint.glass(c, p, bar, rad, cols, d)
+        val cell = bar.width() / keys.size
+        c.save()
+        path.reset()
+        path.addRoundRect(bar, rad, rad, Path.Direction.CW)
+        c.clipPath(path)
+        DockPaint.light(c, p, Path(), bar.left + cell * (litIndex + 0.5f), bar, ds.edge == DockStyle.EDGE_BOTTOM, cell,
+            cols.accent, ds.intensity / 100f, 1f, ds.beam, ds.cone, ds.floor, d)
+        c.restore()
+        val icon = 22f * d
+        keys.forEachIndexed { i, k ->
+            val cx = bar.left + cell * (i + 0.5f)
+            val lit = i == litIndex
+            val cy = h / 2f - 7f * d
+            ContextCompat.getDrawable(context, ScanLayout.ICONS[k] ?: R.drawable.ic_tune)?.mutate()?.let { dr ->
+                dr.setTint(if (lit) cols.accent else cols.muted)
+                dr.setBounds((cx - icon / 2f).toInt(), (cy - icon / 2f).toInt(), (cx + icon / 2f).toInt(), (cy + icon / 2f).toInt())
+                dr.draw(c)
+            }
+            DockPaint.label(c, p, names[i], cx, h / 2f + 15f * d, 8.5f * d, if (lit) cols.fg else cols.muted, null, cell - 4f * d)
+        }
     }
 }
 
@@ -243,6 +288,15 @@ private class GuideBuilder(private val a: Activity, private val host: LinearLayo
                 "• Vị trí, kích thước, bo góc và hình ảnh từng nút đổi được trong Tùy chỉnh nút Scan.",
             "Giữ lâu một nút để xem hướng dẫn chức năng của nút đó.",
             rowOf(lay.top, 38, "scan")
+        )
+
+        item(
+            "Thanh dock đèn rọi",
+            "• Mỗi nhóm nút (hàng trên, hàng dưới, Công cụ) là một thanh kính; đèn rọi sáng ở nút đang bật: chế độ hiện tại, camera, flash, luôn sáng, tự Enter, âm thanh.\n" +
+                "• Nút hành động như Xóa, Enter sáng thoáng khi chạm; ánh sáng nhẹ đi theo ngón tay.\n" +
+                "• Hình dạng, nhãn, kiểu đèn (tắt rồi sáng / trượt), màu đèn, cường độ chỉnh riêng từng nhóm trong Tùy chỉnh nút Scan; tắt dock để về kiểu nút cũ.",
+            "Chức năng các nút không đổi khi bật hay tắt dock.",
+            DockMock(a, scanSt, lay.topStyle.dock.copy(enabled = true, labels = DockStyle.LABELS_ACTIVE))
         )
 
         // ===== 2. QUÉT MÃ =====

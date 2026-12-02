@@ -127,3 +127,15 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - Ba khóa chiều cao (Scan, Bàn phím, Clipboard) mặc định TẮT.
 - Chiều cao mặc định đồng bộ cho cả 3 bảng: tổng 1250 px (đo từ mép dưới đến mép trên). Cài mới, mỗi bảng tự đặt về mức này một lần khi hiện lần đầu; "Khôi phục mặc định" bàn phím cũng xóa giá trị cũ để về 1250 px. Máy đã lưu chiều cao thì giữ nguyên.
 - Nếu màn hình quá nhỏ/lớn khiến 1250 px vượt giới hạn kéo của bảng thì tự giới hạn ở mức tối đa/tối thiểu.
+
+## 2.11.0: thanh dock đèn rọi cho Hàng trên, Hàng dưới và nhóm Công cụ
+- **Mới `Dock.kt`**: `DockStyle` (cấu hình), `DockLook` (màu suy ra từ giao diện), `DockPaint` (bộ vẽ kính, đèn rọi, nhãn dùng chung cho bàn phím thật, xem trước và hướng dẫn), `DockDrawable` (lớp nền có hoạt ảnh).
+- Mỗi khu vực là một thanh kính; đèn rọi (vệt sáng, chùm sáng, quầng sàn) sáng ở mọi nút đang bật / đang chọn: chế độ Quét / Gõ phím / Clipboard, Camera, Flash, Luôn sáng, Giảm sáng, Tự Enter, Âm thanh, nút Công cụ khi bảng đang mở, ô âm thanh đang dùng trong dải chọn nhanh. Bám trực tiếp `isSelected` do `updateUi()` đặt nên không có trạng thái thứ hai.
+- Hai kiểu đèn: "Tắt rồi sáng" (đèn cũ mờ dần, đèn mới sáng và bung ra) và "Trượt" (một đèn trượt, đường cong Nảy / Êm / Tức thì). Biểu tượng đổi từ xám sang màu nhấn có quầng sáng; nhãn ngắn dưới biểu tượng (luôn hiện / nút đang sáng / ẩn); ánh sáng nhẹ đi theo ngón tay; nút hành động (Xóa, Enter, Cài đặt...) sáng thoáng khi chạm.
+- **Tùy chỉnh riêng từng nhóm** trong Tùy chỉnh nút Scan (mục "HIỆU ỨNG THANH DOCK" trong từng tab): bật / tắt, hình dạng, cạnh phát sáng, nhãn, hiệu ứng đổi biểu tượng, kiểu đèn, đường cong, thời gian, vệt / chùm / quầng, cường độ, độ đậm kính, màu đèn (theo giao diện hoặc riêng), sáng theo ngón tay, sáng thoáng khi chạm, đặt lại dock.
+- Cấu hình nằm trong `AreaStyle.dock` nên tự đi theo lưu / đọc, Xuất / Nhập `.spx`, mã QR. Bố cục cũ chưa có dock đọc được bình thường (dùng mặc định của khu vực).
+- **Giữ nguyên chức năng**: nút vẫn là các `ImageView` cũ với đúng thao tác (chạm, giữ lâu xem hướng dẫn, giữ để xóa nhanh dần), bố cục, ảnh PNG riêng, hiệu ứng chạm / ánh sáng của giao diện đều còn. Tắt dock ở một nhóm thì nhóm đó trở lại đúng kiểu nút cũ. Nút dùng ảnh PNG riêng giữ nguyên ảnh (không đổi màu, không nhãn).
+- Xem trước mô phỏng (`KbSim`) và Hướng dẫn nhanh (mục mới "Thanh dock đèn rọi") vẽ bằng cùng bộ vẽ `DockPaint`.
+- Hệ thống tắt hoạt ảnh (thang thời lượng 0) thì dock chuyển trạng thái tức thì. Hoạt ảnh chỉ chạy khi có thay đổi, không tốn pin lúc nghỉ.
+- Không sửa: `BarcodeAnalyzer`, `ScanOverlayView`, `onCode()`, `KeySound`, `TelexEngine`, `ClipStore`, `App`.
+- Phiên bản 2.11.0 (versionCode 17).

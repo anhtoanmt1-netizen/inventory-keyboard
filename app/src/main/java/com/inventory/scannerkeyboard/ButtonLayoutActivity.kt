@@ -330,6 +330,8 @@ class ButtonLayoutActivity : Activity() {
         }
         seekRow(g, "Dịch ngang", -80, 80, { st().offsetXDp }, "dp", { v -> if (v == 0) "giữa" else if (v < 0) "trái ${-v} dp" else "phải $v dp" }) { v -> editStyle(a) { it.copy(offsetXDp = v) } }
 
+        buildDockSettings(g, a)
+
         g.addView(button("ĐẶT LẠI NHÓM NÀY VỀ MẶC ĐỊNH", false) {
             cfg = cfg.withStyle(a, when (a) {
                 ScanLayout.AREA_TOP -> ScanLayout.DEFAULT_TOP_STYLE
@@ -337,6 +339,64 @@ class ButtonLayoutActivity : Activity() {
                 else -> ScanLayout.DEFAULT_TOOLS_STYLE
             })
             changed()
+            rebuildAreaBox()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(16) })
+    }
+
+    /** Hiệu ứng thanh dock RIÊNG của một khu vực: không ảnh hưởng hai khu vực còn lại và không đổi bố cục nút. */
+    private fun buildDockSettings(g: LinearLayout, a: Int) {
+        fun dk() = cfg.styleOf(a).dock
+        fun edit(f: (DockStyle) -> DockStyle) { editStyle(a) { it.copy(dock = f(it.dock)) } }
+        fun hint(t: String) = g.addView(TextView(this).apply {
+            text = t; textSize = 11f; setTextColor(col(R.color.muted)); setPadding(0, dp(10), 0, 0)
+        })
+
+        label(g, "HIỆU ỨNG THANH DOCK")
+        g.addView(TextView(this).apply {
+            text = "Nền kính và đèn rọi sáng ở nút đang bật hoặc đang chọn (chế độ hiện tại, camera, flash, luôn sáng, tự Enter, âm thanh...). Nút hành động như Xóa, Enter sáng thoáng khi chạm. Tắt dock thì nhóm này trở lại kiểu nút cũ; chức năng các nút không đổi."
+            textSize = 11f; setTextColor(col(R.color.muted)); setPadding(0, dp(2), 0, 0)
+        })
+        switchRow(g, "Bật thanh dock cho nhóm này", "Mỗi nhóm bật / tắt và chỉnh dock riêng.", { dk().enabled }) { on ->
+            edit { it.copy(enabled = on) }
+            areaBox.post { rebuildAreaBox() }
+        }
+        if (!dk().enabled) return
+
+        hint("Hình dạng thanh")
+        chips(g, listOf("Viên thuốc", "Bo vừa", "Vuông"), { dk().shape }) { i -> edit { it.copy(shape = i) } }
+        hint("Cạnh phát sáng")
+        chips(g, listOf("Trên", "Dưới"), { dk().edge }) { i -> edit { it.copy(edge = i) } }
+        hint("Nhãn dưới biểu tượng")
+        chips(g, listOf("Luôn hiện", "Nút đang sáng", "Ẩn"), { dk().labels }) { i -> edit { it.copy(labels = i) } }
+        hint("Hiệu ứng đổi biểu tượng")
+        chips(g, listOf("Mờ nhẹ", "Trượt lên", "Không"), { dk().iconFx }) { i -> edit { it.copy(iconFx = i) } }
+        hint("Hiệu ứng ánh sáng")
+        chips(g, listOf("Tắt rồi sáng", "Trượt"), { dk().lightFx }) { i -> edit { it.copy(lightFx = i) } }
+        hint("Đường cong chuyển động của đèn (kiểu Trượt); Tức thì tắt mọi chuyển động")
+        chips(g, listOf("Nảy", "Êm", "Tức thì"), { dk().motion }) { i -> edit { it.copy(motion = i) } }
+        seekRow(g, "Thời gian đèn chuyển", 150, 1500, { dk().durationMs }, " ms") { v -> edit { it.copy(durationMs = v) } }
+
+        label(g, "THÀNH PHẦN ÁNH SÁNG")
+        switchRow(g, "Vệt sáng", "Vạch sáng mảnh ở mép thanh.", { dk().beam }) { on -> edit { it.copy(beam = on) } }
+        switchRow(g, "Chùm sáng", "Chùm sáng loe dần vào trong thanh.", { dk().cone }) { on -> edit { it.copy(cone = on) } }
+        switchRow(g, "Quầng sàn", "Quầng sáng mềm ở đáy chùm sáng.", { dk().floor }) { on -> edit { it.copy(floor = on) } }
+        seekRow(g, "Cường độ ánh sáng", 0, 100, { dk().intensity }, "%") { v -> edit { it.copy(intensity = v) } }
+        seekRow(g, "Độ đậm lớp kính", 0, 100, { dk().glass }, "%") { v -> edit { it.copy(glass = v) } }
+        switchRow(g, "Màu đèn theo giao diện", "Dùng màu nhấn của giao diện đang dùng. Tắt để chọn màu riêng cho nhóm này.", { dk().accentAuto }) { on ->
+            edit { it.copy(accentAuto = on) }
+            areaBox.post { rebuildAreaBox() }
+        }
+        if (!dk().accentAuto) {
+            g.addView(UiKit.colorRow(this, "Màu đèn riêng", false, { dk().accent }) { c -> edit { it.copy(accent = c) } },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
+
+        label(g, "KHI CHẠM")
+        switchRow(g, "Sáng theo ngón tay", "Ánh sáng nhẹ đi theo ngón tay khi chạm vào thanh.", { dk().touchGlow }) { on -> edit { it.copy(touchGlow = on) } }
+        switchRow(g, "Nút vừa chạm sáng thoáng", "Cả nút hành động (Xóa, Enter, Cài đặt...) cũng sáng thoáng khi chạm.", { dk().touchLight }) { on -> edit { it.copy(touchLight = on) } }
+
+        g.addView(button("ĐẶT LẠI DOCK CỦA NHÓM NÀY", false) {
+            edit { DockStyle.forArea(a) }
             rebuildAreaBox()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(16) })
     }

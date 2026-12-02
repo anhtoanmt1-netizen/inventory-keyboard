@@ -42,12 +42,14 @@ data class AreaStyle(
     val cornerDp: Int = -1,                    // bo góc nút (dp, 0..30); -1 = theo giao diện đang dùng
     val padTopDp: Int = 0,                     // khoảng cách phía trên khu vực (dp)
     val padBottomDp: Int = 0,                  // khoảng cách phía dưới khu vực (dp); nhóm Công cụ: cách mép trên bàn phím
-    val offsetXDp: Int = 0                     // dịch ngang khu vực sang trái (âm) / phải (dương) (dp)
+    val offsetXDp: Int = 0,                    // dịch ngang khu vực sang trái (âm) / phải (dương) (dp)
+    val dock: DockStyle = DockStyle()          // hiệu ứng thanh dock RIÊNG của khu vực này (xem Dock.kt)
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("perRow", perRow).put("w", widthDp).put("h", heightDp).put("scale", scale).put("gap", gapDp)
         .put("rowGap", rowGapDp).put("align", align).put("grid", grid).put("corner", cornerDp)
         .put("padTop", padTopDp).put("padBottom", padBottomDp).put("offsetX", offsetXDp)
+        .put("dock", dock.toJson())
 
     companion object {
         fun fromJson(o: JSONObject?, d: AreaStyle, tools: Boolean): AreaStyle {
@@ -64,7 +66,8 @@ data class AreaStyle(
                 cornerDp = o.optInt("corner", d.cornerDp).coerceIn(-1, 30),
                 padTopDp = o.optInt("padTop", d.padTopDp).coerceIn(0, 48),
                 padBottomDp = o.optInt("padBottom", d.padBottomDp).coerceIn(0, 48),
-                offsetXDp = o.optInt("offsetX", d.offsetXDp).coerceIn(-80, 80)
+                offsetXDp = o.optInt("offsetX", d.offsetXDp).coerceIn(-80, 80),
+                dock = DockStyle.fromJson(o.optJSONObject("dock"), d.dock)   // bố cục cũ chưa có dock: dùng mặc định của khu vực
             )
         }
     }
@@ -97,9 +100,9 @@ data class ScanLayout(
         const val MAX_PER_ROW = 10
 
         // Mặc định của từng khu vực: giữ đúng giao diện ban đầu
-        val DEFAULT_TOP_STYLE = AreaStyle(perRow = 7, widthDp = 65, heightDp = 50, gapDp = 0, rowGapDp = 12, grid = false)
-        val DEFAULT_BOTTOM_STYLE = AreaStyle(perRow = 6, widthDp = 96, heightDp = 50, gapDp = 0, rowGapDp = 4, grid = false, padTopDp = 4)
-        val DEFAULT_TOOLS_STYLE = AreaStyle(perRow = 5, widthDp = 61, heightDp = 44, gapDp = 0, rowGapDp = 4, grid = false, padBottomDp = 0)
+        val DEFAULT_TOP_STYLE = AreaStyle(perRow = 7, widthDp = 65, heightDp = 50, gapDp = 0, rowGapDp = 12, grid = false, dock = DockStyle.forArea(0))
+        val DEFAULT_BOTTOM_STYLE = AreaStyle(perRow = 6, widthDp = 96, heightDp = 50, gapDp = 0, rowGapDp = 4, grid = false, padTopDp = 4, dock = DockStyle.forArea(1))
+        val DEFAULT_TOOLS_STYLE = AreaStyle(perRow = 5, widthDp = 61, heightDp = 44, gapDp = 0, rowGapDp = 4, grid = false, padBottomDp = 0, dock = DockStyle.forArea(2))
 
         const val AREA_TOP = 0
         const val AREA_BOTTOM = 1
@@ -151,6 +154,14 @@ data class ScanLayout(
             "autoEnter" to "Tự gửi Enter sau mỗi mã quét được.",
             "sound" to "Bật / tắt âm thanh khi gõ phím.",
             "soundPick" to "Chọn nhanh kiểu âm thanh gõ phím (1 - 8)."
+        )
+
+        /** Nhãn ngắn hiện dưới biểu tượng khi dock bật nhãn. */
+        val SHORT_LABELS = mapOf(
+            "tools" to "Công cụ", "scan" to "Quét", "type" to "Bàn phím", "clip" to "Clipboard", "settings" to "Cài đặt",
+            "switch" to "Đổi phím", "hide" to "Ẩn", "cam" to "Camera", "flash" to "Flash", "keepOn" to "Luôn sáng",
+            "dim" to "Giảm sáng", "del" to "Xóa", "enter" to "Enter", "autoEnter" to "Tự Enter", "sound" to "Âm thanh",
+            "soundPick" to "Chọn âm"
         )
 
         val AREA_NAMES = listOf("Hàng trên", "Hàng dưới (bảng Scan)", "Nhóm Công cụ")
@@ -238,7 +249,8 @@ data class ScanLayout(
                     )
                     botS = AreaStyle(
                         perRow = o.optInt("pBot", 6).coerceIn(1, MAX_PER_ROW), widthDp = w, heightDp = h, scale = sc, gapDp = gap,
-                        rowGapDp = rg, align = al, grid = grid, cornerDp = corner, padTopDp = o.optInt("gBot", 6).coerceIn(0, 48)
+                        rowGapDp = rg, align = al, grid = grid, cornerDp = corner, padTopDp = o.optInt("gBot", 6).coerceIn(0, 48),
+                        dock = DockStyle.forArea(1)
                     )
                     toolS = DEFAULT_TOOLS_STYLE.copy(widthDp = w, heightDp = h, scale = sc, gapDp = gap, rowGapDp = rg, cornerDp = corner)
                 }
@@ -504,12 +516,44 @@ object ScanButtons {
                 hasImg
             )
         }
+        // Khu vực bật dock: nút trong suốt (kính và đèn rọi do DockDrawable vẽ phía sau); khu vực tắt dock giữ nguyên kiểu nút cũ.
+        for ((k, b) in m) {
+            val area = lay.areaOf(k)
+            val ds = lay.styleOf(area).dock
+            if (ds.enabled) dockify(ctx, b, btnStyle(base, lay, area), ds, k in custom)
+        }
         val top = buildRows(ctx, lay, m, lay.top, ScanLayout.AREA_TOP)
         val bottom = buildRows(ctx, lay, m, lay.bottom, ScanLayout.AREA_BOTTOM)
         return Assembled(
             m, custom, top, bottom,
             lay.top.mapNotNull { m[it] }, lay.bottom.mapNotNull { m[it] }, lay.tools.mapNotNull { m[it] }
         )
+    }
+
+    /** Nền nút khi dock bật: trong suốt, chỉ còn gợn sóng nhẹ khi chạm (bo theo hình dạng dock). */
+    fun dockItemBg(ctx: Context, st: PanelStyle, ds: DockStyle = DockStyle()): android.graphics.drawable.Drawable {
+        val d = ctx.resources.displayMetrics.density
+        val mask = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setColor(android.graphics.Color.WHITE)
+            cornerRadius = 12f * d
+        }
+        return android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(DockLook.colors(st, ds).ripple), null, mask
+        )
+    }
+
+    /** Chuyển một nút sang kiểu dock: nền trong suốt, không đổ bóng, biểu tượng màu xám (màu nhấn do DockDrawable áp khi nút sáng). */
+    fun dockify(ctx: Context, v: ImageView, st: PanelStyle, ds: DockStyle, customImage: Boolean) {
+        v.background = dockItemBg(ctx, st, ds)
+        v.elevation = 0f
+        if (!customImage) v.imageTintList = android.content.res.ColorStateList.valueOf(DockLook.colors(st, ds).muted)
+    }
+
+    /** Các hàng nút của một khu vực (cùng cách chia hàng với [buildRows]); dùng cho lớp dock. */
+    fun rowsOf(lay: ScanLayout, area: Int, buttons: Map<String, ImageView>): List<List<View>> {
+        val n = lay.styleOf(area).perRow.coerceIn(1, ScanLayout.MAX_PER_ROW)
+        return lay.listFor(area).filter { buttons.containsKey(it) }.chunked(n).map { chunk -> chunk.map { buttons.getValue(it) as View } }
     }
 
     /** Khoảng cách phía trên / dưới của hàng trên và hàng dưới theo bộ thông số của từng khu vực. */

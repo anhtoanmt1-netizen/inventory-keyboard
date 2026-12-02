@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
@@ -28,6 +29,7 @@ class KbSimView(ctx: Context) : View(ctx) {
     private val realW = ctx.resources.displayMetrics.widthPixels.toFloat()   // bề rộng bàn phím thật (px)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
+    private val simPath = Path()
     private val icons = HashMap<Int, Drawable?>()
     private val hits = ArrayList<Pair<String, RectF>>()                     // vùng chạm theo toạ độ của View
 
@@ -214,7 +216,88 @@ class KbSimView(ctx: Context) : View(ctx) {
 
     private fun areaStyle(area: Int) = ScanButtons.btnStyle(scanSt, lay, area)
 
+    /** Nút mà bản xem trước coi là đang bật (khớp trạng thái mặc định của bàn phím) để minh họa đèn rọi của dock. */
+    private fun dockLit(key: String) = key in setOf("scan", "cam", "keepOn", "autoEnter", "sound") || (key == "tools" && toolsOpen)
+
+    /** Vẽ một khu vực theo kiểu dock: kính, đèn rọi ở nút đang bật, biểu tượng, nhãn. Dùng chung bộ vẽ với bàn phím thật. */
+    private fun drawDockArea(c: Canvas, area: Int, list: List<Placed>, ox: Float, oy: Float, hot: String?) {
+        val a = lay.styleOf(area)
+        val ds = a.dock
+        val st = areaStyle(area)
+        val cols = DockLook.colors(st, ds)
+        val tools = area == ScanLayout.AREA_TOOLS
+        val n = a.perRow.coerceIn(1, ScanLayout.MAX_PER_ROW)
+        val rows = list.chunked(n)
+        val padH = if (tools) dp(10f) else dp(5f)
+        val vpad = dp(a.rowGapDp.toFloat()) / 2f
+        val padV = if (tools) dp(6f) + vpad else max(0f, min(3f, a.rowGapDp / 2f - 0.5f)) * d
+        val inten = ds.intensity / 100f
+        val bottom = ds.edge == DockStyle.EDGE_BOTTOM
+        val bars = ArrayList<RectF>()
+        if (tools && rows.isNotEmpty()) {
+            val l = list.minOf { ox + it.x } - padH
+            val r = list.maxOf { ox + it.x + it.w } + padH
+            val t = list.minOf { oy + it.y } - padV
+            val b = list.maxOf { oy + it.y + it.h } + padV
+            for (row in rows) bars.add(RectF(l, t, r, b))
+        } else {
+            for (row in rows) bars.add(RectF(
+                max(ox, row.minOf { ox + it.x } - padH), row.minOf { oy + it.y } - padV,
+                min(ox + realW, row.maxOf { ox + it.x + it.w } + padH), row.maxOf { oy + it.y + it.h } + padV
+            ))
+        }
+        val tf = ThemeRender.typeface(context, st)
+        rows.forEachIndexed { ri, row ->
+            val bar = bars[ri]
+            run {
+                val rad = DockPaint.radiusFor(ds.shape, bar.height(), d)
+                if (!tools || ri == 0) DockPaint.glass(c, paint, bar, rad, cols, d)
+                c.save()
+                simPath.reset()
+                simPath.addRoundRect(bar, rad, rad, Path.Direction.CW)
+                c.clipPath(simPath)
+                if (inten > 0f) for (p in row) {
+                    if (!dockLit(p.key)) continue
+                    DockPaint.light(c, paint, Path(), ox + p.x + p.w / 2f, bar, bottom, p.w, cols.accent, inten, 1f, ds.beam, ds.cone, ds.floor, d)
+                    if (ds.lightFx == DockStyle.LIGHT_SLIDE) break      // kiểu trượt chỉ có một đèn mỗi hàng
+                }
+                c.restore()
+            }
+            for (p in row) {
+                val l = ox + p.x
+                val t = oy + p.y
+                val lit = dockLit(p.key)
+                val img = lay.cfg(p.key).image?.let { ScanButtons.bitmapOf(context, it) }
+                val labelOn = img == null && (ds.labels == DockStyle.LABELS_ALWAYS || (ds.labels == DockStyle.LABELS_ACTIVE && lit))
+                if (img != null) drawBitmapFit(c, img, l, t, l + p.w, t + p.h)
+                else {
+                    val size = max(min(p.w, p.h) * 0.52f, dp(12f))
+                    var cy = t + p.h / 2f - (if (lit && ds.iconFx != DockStyle.ICON_NONE) d else 0f)
+                    if (labelOn) cy -= (spPx(8.5f * st.fontScale / 100f) + 2f * d) / 2f
+                    if (lit && inten > 0f) DockPaint.softEllipse(c, paint, l + p.w / 2f, cy, size * 0.95f, size * 0.95f, cols.accent, 0.3f * inten)
+                    drawIcon(c, ScanLayout.ICONS[p.key] ?: R.drawable.ic_tune, l + p.w / 2f, cy, size, if (lit) cols.accent else cols.muted)
+                    if (labelOn) {
+                        DockPaint.label(
+                            c, paint, ScanLayout.SHORT_LABELS[p.key] ?: p.key, l + p.w / 2f, t + p.h / 2f + (min(p.w, p.h) * 0.52f + 2f * d) / 2f,
+                            spPx(8.5f * st.fontScale / 100f), if (lit) cols.fg else cols.muted, tf, p.w - 4f * d
+                        )
+                    }
+                }
+                if (p.key == hot) {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = dp(2f)
+                    paint.color = ContextCompat.getColor(context, R.color.accent)
+                    rect.set(l - dp(2f), t - dp(2f), l + p.w + dp(2f), t + p.h + dp(2f))
+                    c.drawRoundRect(rect, dp(12f), dp(12f), paint)
+                    paint.style = Paint.Style.FILL
+                }
+                if (!tools) hits.add(p.key to RectF(hitOffX + l * hitScale, t * hitScale, hitOffX + (l + p.w) * hitScale, (t + p.h) * hitScale))
+            }
+        }
+    }
+
     private fun drawButtons(c: Canvas, area: Int, list: List<Placed>, ox: Float, oy: Float, hot: String?) {
+        if (lay.styleOf(area).dock.enabled) { drawDockArea(c, area, list, ox, oy, hot); return }
         val st = areaStyle(area)
         for (p in list) {
             val l = ox + p.x
@@ -315,7 +398,7 @@ class KbSimView(ctx: Context) : View(ctx) {
             }
             val boxW = pl.tools.third + dp(12f)
             val bx = ScanButtons.toolsPanelX(lay.toolsStyle, d, cx.toInt(), boxW.toInt(), realW.toInt()).toFloat()
-            icon(R.drawable.bg_flyout)?.let { fl ->
+            if (!lay.toolsStyle.dock.enabled) icon(R.drawable.bg_flyout)?.let { fl ->
                 fl.setBounds(bx.toInt(), 0, (bx + boxW).toInt(), (pl.tools.second + dp(12f)).toInt())
                 fl.draw(c)
             }
