@@ -107,3 +107,7 @@ Chưa biên dịch trong môi trường soạn thảo (không có Android SDK): 
 - **Bảng Clipboard** có đủ px, nhấn đúp nhập, khóa riêng (`lockClipH`, có trong Xuất / Nhập). Giờ cả 3 bảng đều dùng chung hàng điều khiển; px của Clipboard là chiều cao vùng danh sách.
 - **Cài đặt**: hai mục "Loại mã được quét" và "Âm thanh gõ phím" có mũi tên thu gọn / mở rộng (nhớ trạng thái; khi thu gọn hiện tóm tắt, vd "Đang bật 13/13 loại").
 - **Hai cột đối xứng**: các loại mã thành lưới 2 cột (tên + công tắc, mô tả ngắn bên dưới, mô tả đã rút gọn); các kiểu âm thanh cũng 2 cột. Số lẻ thì cột phải để ô trống nên hai cột luôn bằng nhau. Mọi chức năng giữ nguyên.
+
+## Bản 2.9
+- **Xem văn bản Clipboard**: chữ trong bảng xem giờ chọn được (giữ vào chữ, kéo hai mốc để chọn đoạn tùy ý, dùng thanh công cụ nổi để Sao chép). Nút "Sao chép" của bảng chỉ chép đoạn đang chọn; không chọn gì thì chép cả nội dung như trước.
+- **Thống nhất chiều cao 3 bảng**: trước đây px của Scan = khung camera, Bàn phím = 5 hàng phím, Clipboard = vùng danh sách, nên cùng số nhưng bảng cao thấp khác nhau (phần cố định xung quanh khác nhau). Nay giá trị px là TỔNG chiều cao thực tế của bàn phím, đo trực tiếp từ mép dưới đến mép trên, và cập nhật theo layout thật. Nhập một số thì phần cố định được trừ đi rồi phần còn lại giao cho bảng đang hiện, nên cùng số thì cả ba bảng cao bằng nhau. Khoảng cho phép trong bàn phím số nhập là tổng (phần cố định + giới hạn của bảng). Bàn phím chia đều và rải phần dư 1px để tổng đúng từng px. Cách lưu và giới hạn của từng bảng giữ nguyên.

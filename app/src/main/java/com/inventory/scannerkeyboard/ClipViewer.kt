@@ -46,6 +46,8 @@ class ClipViewer(
     interface Host {
         fun paste(item: ClipItem)
         fun copy(item: ClipItem)
+        /** Sao chép một đoạn chữ bất kỳ (phần người dùng đang bôi chọn trong bảng xem). */
+        fun copyText(text: String)
         fun changed()
     }
 
@@ -59,6 +61,7 @@ class ClipViewer(
     fun dismiss() {
         try { dialog?.dismiss() } catch (_: Throwable) { }
         dialog = null
+        textView = null
     }
 
     fun show(item: ClipItem) {
@@ -81,6 +84,9 @@ class ClipViewer(
         isClickable = true
         setOnClickListener { click(this) }
     }
+
+    /** Ô chữ của bảng xem văn bản (để "Sao chép" biết có đoạn nào đang được chọn hay không). */
+    private var textView: TextView? = null
 
     private fun build(item: ClipItem) {
         val dm = svc.resources.displayMetrics
@@ -129,12 +135,21 @@ class ClipViewer(
                 isVerticalScrollBarEnabled = true
                 overScrollMode = View.OVER_SCROLL_NEVER
             }
-            sv.addView(TextView(svc).apply {
+            val tv = TextView(svc).apply {
                 text = item.text; textSize = 15f; setTextColor(col(R.color.text))
                 setLineSpacing(dp(2).toFloat(), 1f)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-            }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                // Giữ vào chữ để bắt đầu chọn, kéo hai mốc để chọn đoạn tùy ý, rồi Sao chép (thanh công cụ nổi hoặc nút "Sao chép" bên dưới)
+                setTextIsSelectable(true)
+                highlightColor = (col(R.color.accent) and 0x00FFFFFF) or 0x66000000
+            }
+            textView = tv
+            sv.addView(tv, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             card.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+            card.addView(TextView(svc).apply {
+                text = "Giữ vào chữ để chọn · kéo hai mốc để chọn đoạn tùy ý · bấm Sao chép để chép đoạn đã chọn"
+                textSize = 10f; gravity = Gravity.CENTER; setTextColor(col(R.color.muted))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         } else {
             val zoom = ZoomImageView(svc).apply { background = panelBg }
             card.addView(zoom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxContent).apply { topMargin = dp(10) })
@@ -155,7 +170,15 @@ class ClipViewer(
         val actions = LinearLayout(svc).apply { orientation = LinearLayout.HORIZONTAL }
         fun lp() = LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
         actions.addView(button("Dán", true) { host.paste(item); dismiss() }, lp())
-        actions.addView(button("Sao chép", false) { host.copy(item) }, lp())
+        actions.addView(button("Sao chép", false) {
+            // Có đoạn đang được chọn thì chỉ chép đoạn đó; không thì chép cả nội dung như trước
+            val t = textView
+            val s = t?.selectionStart ?: -1
+            val e = t?.selectionEnd ?: -1
+            if (t != null && s >= 0 && e >= 0 && s != e) {
+                host.copyText(t.text.substring(minOf(s, e), maxOf(s, e)))
+            } else host.copy(item)
+        }, lp())
         var pinned = store.get(item.id)?.pinned ?: item.pinned
         actions.addView(button(if (pinned) "Bỏ ghim" else "Ghim", false) { b ->
             pinned = !pinned

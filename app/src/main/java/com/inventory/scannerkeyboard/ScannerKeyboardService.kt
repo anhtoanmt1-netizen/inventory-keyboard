@@ -330,9 +330,22 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         val viewer = clipViewer ?: ClipViewer(this, clipStore, object : ClipViewer.Host {
             override fun paste(item: ClipItem) { pasteClip(item); clipStore.touch(item.id); clipPanel?.refresh() }
             override fun copy(item: ClipItem) = copyClipToSystem(item)
+            override fun copyText(text: String) = copyTextToSystem(text)
             override fun changed() { clipPanel?.refresh(true) }
         }).also { clipViewer = it }
         viewer.show(item)
+    }
+
+    /** Sao chép một đoạn chữ lên khay nhớ tạm của máy (không tự lưu lại thành mục mới). */
+    private fun copyTextToSystem(text: String) {
+        if (text.isEmpty()) return
+        try {
+            ignoreClipUntil = SystemClock.elapsedRealtime() + 1500
+            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("clip", text))
+            Toast.makeText(this, "Đã sao chép đoạn đã chọn.", Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {
+            Toast.makeText(this, "Không sao chép được.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** Sao chép một mục Clipboard lên khay nhớ tạm của máy (không tự lưu lại thành mục mới). */
@@ -508,6 +521,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         btnHeightLock = v.findViewById(R.id.btnHeightLock)
         setupDragHandle(v.findViewById(R.id.dragHandle))
         setupHeightControls()
+        // Chiều cao thực tế của bàn phím đổi (kéo, nhập, đổi chế độ...) thì số px hiển thị đổi theo đúng giá trị đo được
+        v.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) updateHeightBar()
+        }
         buildTypePanel()
         v.findViewById<View>(R.id.btnSearchDone).setOnClickListener { endSearch() }
         clipPanel?.release()
@@ -894,7 +911,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                     startCam = cameraBox.height
                     startRow = rowHeightPx()
                     startClip = clipPanel?.listHeight ?: dp(230)
-                    lastTickPx = curPanelHeightPx()
+                    lastTickPx = adjustablePx()
                     if (mode == 0) showHint("Kéo lên để tăng, kéo xuống để giảm chiều cao khung quét.")
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -914,7 +931,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
                     }
                     updateHeightBar()
                     // Rung nhẹ mỗi khi giá trị đổi thêm ~3dp (không rung dồn từng px)
-                    val now = curPanelHeightPx()
+                    val now = adjustablePx()
                     if (kotlin.math.abs(now - lastTickPx) >= dp(3)) { lastTickPx = now; SeekAssist.tick(this) }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -945,15 +962,34 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         else -> prefs.lockClipHeight
     }
 
-    /** Chiều cao hiện tại của bảng đang hiện (px): khung camera, tổng các hàng phím, hoặc vùng danh sách Clipboard. */
-    private fun curPanelHeightPx(): Int = when (heightKind()) {
+    /**
+     * Phần chiều cao mà thanh kéo thực sự điều chỉnh (px): khung camera (Scan), tổng các hàng phím (Bàn phím) hoặc vùng
+     * danh sách (Clipboard). Các phần còn lại của bàn phím (thanh kéo, hàng nút, dòng Created by...) là phần cố định.
+     */
+    private fun adjustablePx(): Int = when (heightKind()) {
         0 -> cameraBox.layoutParams.height.let { if (it > 0) it else cameraBox.height }
         1 -> {
             val n = panelType.childCount
-            if (n == 0) 0 else n * (panelType.getChildAt(0).layoutParams.height.takeIf { it > 0 } ?: rowHeightPx())
+            if (n == 0) 0 else (0 until n).fold(0) { acc, i -> acc + (panelType.getChildAt(i).layoutParams.height.takeIf { h -> h > 0 } ?: rowHeightPx()) }
         }
         else -> clipPanel?.listHeight ?: 0
     }
+
+    /** Khoảng điều chỉnh được của [adjustablePx] (px). */
+    private fun adjustableRange(): IntRange = when (heightKind()) {
+        0 -> dp(120)..dp(420)
+        1 -> { val n = panelType.childCount.coerceAtLeast(1); n * dp(KEY_ROW_MIN)..n * dp(KEY_ROW_MAX) }
+        else -> dp(CLIP_MIN)..dp(CLIP_MAX)
+    }
+
+    /** Phần cố định (px) = tổng chiều cao thực tế của bàn phím trừ phần điều chỉnh được. */
+    private fun fixedOverheadPx(): Int = ((root?.height ?: 0) - adjustablePx()).coerceAtLeast(0)
+
+    /**
+     * Giá trị px hiển thị / nhập: TỔNG chiều cao thực tế của bàn phím, từ mép dưới cùng đến mép trên cùng, đo trực tiếp
+     * từ khung nhìn. Nhờ vậy cùng một con số thì cả ba bảng (Scan, Bàn phím, Clipboard) cao đúng bằng nhau.
+     */
+    private fun curPanelHeightPx(): Int = (root?.height ?: 0).let { if (it > 0) it else adjustablePx() }
 
     /** Thông báo ngắn: bảng Scan có dòng gợi ý riêng, hai bảng kia dùng Toast. */
     private fun heightMsg(msg: String) {
@@ -995,39 +1031,36 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
             return
         }
         val kp = heightKeypad ?: HeightKeypad(this).also { heightKeypad = it }
-        when (heightKind()) {
-            0 -> kp.show("Chiều cao bảng Scan", dp(120), dp(420), curPanelHeightPx()) { applyHeightPx(it) }
-            1 -> {
-                val n = panelType.childCount.coerceAtLeast(1)
-                kp.show("Chiều cao bảng Bàn phím", n * dp(KEY_ROW_MIN), n * dp(KEY_ROW_MAX), curPanelHeightPx()) { applyHeightPx(it) }
-            }
-            else -> kp.show("Chiều cao bảng Clipboard", dp(CLIP_MIN), dp(CLIP_MAX), curPanelHeightPx()) { applyHeightPx(it) }
-        }
+        val over = fixedOverheadPx()
+        val r = adjustableRange()
+        kp.show("Chiều cao ${heightName()} (tổng)", over + r.first, over + r.last, curPanelHeightPx()) { applyHeightPx(it) }
     }
 
-    /** Đặt chiều cao theo giá trị px đã nhập (cùng giới hạn và cách lưu như khi kéo thanh). */
-    private fun applyHeightPx(px: Int) {
+    /** Đặt TỔNG chiều cao bàn phím theo giá trị px đã nhập: trừ phần cố định rồi giao phần còn lại cho bảng đang hiện. */
+    private fun applyHeightPx(totalPx: Int) {
         val density = resources.displayMetrics.density
+        val r = adjustableRange()
+        val adj = (totalPx - fixedOverheadPx()).coerceIn(r.first, r.last)
         when (heightKind()) {
             0 -> {
-                val dpv = (px / density).toInt().coerceIn(120, 420)
-                cameraBox.layoutParams.height = dp(dpv)
+                cameraBox.layoutParams.height = adj
                 cameraBox.requestLayout()
-                prefs.cameraHeightDp = dpv
+                prefs.cameraHeightDp = (adj / density).toInt().coerceIn(120, 420)
             }
             1 -> {
                 val n = panelType.childCount
                 if (n > 0) {
-                    val h = (px / n).coerceIn(dp(KEY_ROW_MIN), dp(KEY_ROW_MAX))
-                    for (i in 0 until n) panelType.getChildAt(i).layoutParams.height = h
+                    // Chia đều cho các hàng; phần dư rải thêm 1px cho các hàng đầu để tổng đúng từng px
+                    val base = adj / n
+                    val rem = adj % n
+                    for (i in 0 until n) panelType.getChildAt(i).layoutParams.height = base + if (i < rem) 1 else 0
                     panelType.requestLayout()
-                    prefs.keyRowDp = (h / density / autoRowScale()).toInt().coerceIn(KEY_ROW_MIN, KEY_ROW_MAX)
+                    prefs.keyRowDp = (base / density / autoRowScale()).toInt().coerceIn(KEY_ROW_MIN, KEY_ROW_MAX)
                 }
             }
             else -> {
-                val h = px.coerceIn(dp(CLIP_MIN), dp(CLIP_MAX))
-                clipPanel?.setListHeight(h)
-                prefs.clipHeightDp = (h / density).toInt().coerceIn(CLIP_MIN, CLIP_MAX)
+                clipPanel?.setListHeight(adj)
+                prefs.clipHeightDp = (adj / density).toInt().coerceIn(CLIP_MIN, CLIP_MAX)
             }
         }
         SeekAssist.tick(this)
