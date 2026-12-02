@@ -13,6 +13,12 @@ class Prefs(context: Context) {
         .getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
     private fun getI(k: String, d: Int) = sp.getInt(k, d)
+    /** Chiều cao của bảng [kind] (0 Scan, 1 Bàn phím, 2 Clipboard) chưa từng được lưu (cài mới / khôi phục mặc định). */
+    fun heightUnset(kind: Int): Boolean = !sp.contains(when (kind) { 0 -> "camHeight"; 1 -> "keyRowDp"; else -> "clipHeightDp" })
+
+    /** Xóa chiều cao hàng phím đã lưu để quay về mặc định (1250px tổng). */
+    fun resetKeyRow() { sp.edit().remove("keyRowDp").apply() }
+
     private fun putI(k: String, v: Int) = sp.edit().putInt(k, v).apply()
     private fun getB(k: String, d: Boolean) = sp.getBoolean(k, d)
     private fun putB(k: String, v: Boolean) = sp.edit().putBoolean(k, v).apply()
@@ -44,9 +50,9 @@ class Prefs(context: Context) {
     var dimPercent: Int get() = getI("dimPercent", 50); set(v) = putI("dimPercent", v)
 
     /** Khóa chiều cao: mỗi bảng một khóa riêng. Khóa thì thanh kéo / ô nhập px không đổi được chiều cao bảng đó. */
-    var lockScanHeight: Boolean get() = getB("lockScanH", true); set(v) = putB("lockScanH", v)
-    var lockKbHeight: Boolean get() = getB("lockKbH", true); set(v) = putB("lockKbH", v)
-    var lockClipHeight: Boolean get() = getB("lockClipH", true); set(v) = putB("lockClipH", v)
+    var lockScanHeight: Boolean get() = getB("lockScanH", false); set(v) = putB("lockScanH", v)
+    var lockKbHeight: Boolean get() = getB("lockKbH", false); set(v) = putB("lockKbH", v)
+    var lockClipHeight: Boolean get() = getB("lockClipH", false); set(v) = putB("lockClipH", v)
 
     /** Thu gọn / mở rộng hai mục trong Cài đặt: "Loại mã được quét" và "Âm thanh gõ phím". */
     var collapseFormats: Boolean get() = getB("colFormats", false); set(v) = putB("colFormats", v)

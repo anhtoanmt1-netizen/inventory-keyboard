@@ -524,6 +524,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         // Chiều cao thực tế của bàn phím đổi (kéo, nhập, đổi chế độ...) thì số px hiển thị đổi theo đúng giá trị đo được
         v.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) updateHeightBar()
+            applyDefaultHeightOnce()
         }
         buildTypePanel()
         v.findViewById<View>(R.id.btnSearchDone).setOnClickListener { endSearch() }
@@ -1023,6 +1024,19 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
             val now = SystemClock.uptimeMillis()
             if (now - lastPxTap <= 320L) { lastPxTap = 0L; openHeightInput() } else lastPxTap = now
         }
+    }
+
+    /** Chiều cao mặc định (tổng, px) của cả 3 bảng: cài mới thì mỗi bảng được đặt về đúng mức này một lần khi hiện lần đầu. */
+    private val DEFAULT_TOTAL_PX = 1250
+    private var defaultHeightBusy = false
+
+    private fun applyDefaultHeightOnce() {
+        if (defaultHeightBusy || (root?.height ?: 0) <= 0) return
+        val kind = heightKind()
+        if (!prefs.heightUnset(kind)) return
+        if (adjustablePx() <= 0) return
+        defaultHeightBusy = true
+        try { applyHeightPx(DEFAULT_TOTAL_PX) } finally { defaultHeightBusy = false }
     }
 
     private fun openHeightInput() {

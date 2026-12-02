@@ -122,3 +122,8 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - "Created by": văn bản, màu, hiệu ứng (anim 12, sáng quét) theo bản xuất.
 - Giao diện "Giao diện 1 (gốc)" gồm 2 bảng Scan/Bàn phím riêng và phím Space có ảnh "SPX" (res/raw/default_space.jpg).
 - Áp dụng khi cài mới, chưa lưu giao diện, hoặc bấm "Khôi phục mặc định". Máy đã cài giữ giá trị đang lưu.
+
+## 2.10.1
+- Ba khóa chiều cao (Scan, Bàn phím, Clipboard) mặc định TẮT.
+- Chiều cao mặc định đồng bộ cho cả 3 bảng: tổng 1250 px (đo từ mép dưới đến mép trên). Cài mới, mỗi bảng tự đặt về mức này một lần khi hiện lần đầu; "Khôi phục mặc định" bàn phím cũng xóa giá trị cũ để về 1250 px. Máy đã lưu chiều cao thì giữ nguyên.
+- Nếu màn hình quá nhỏ/lớn khiến 1250 px vượt giới hạn kéo của bảng thì tự giới hạn ở mức tối đa/tối thiểu.

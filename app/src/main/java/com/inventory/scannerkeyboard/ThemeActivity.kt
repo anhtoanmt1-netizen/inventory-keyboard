@@ -651,7 +651,7 @@ class ThemeActivity : Activity() {
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Khôi phục") { _, _ ->
                 edit { if (panel == 1) DefaultTheme.kb else DefaultTheme.scan }
-                if (panel == 1) prefs.keyRowDp = Prefs.DEFAULT_KEY_ROW_DP
+                if (panel == 1) prefs.resetKeyRow()
                 ThemeStore.cleanupImages(this, state)
                 ThemeImages.forget()
                 rebuildEditor()
