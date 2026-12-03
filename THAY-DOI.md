@@ -140,3 +140,4 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - Hệ thống tắt hoạt ảnh (thang thời lượng 0) thì dock chuyển trạng thái tức thì. Hoạt ảnh chỉ chạy khi có thay đổi, không tốn pin lúc nghỉ.
 - Không sửa: `BarcodeAnalyzer`, `ScanOverlayView`, `onCode()`, `KeySound`, `TelexEngine`, `ClipStore`, `App`.
 - Phiên bản 2.11.0 (versionCode 17).
+- **Mặc định TẮT dock ở cả ba nhóm**: cài mới, nâng cấp từ bản cũ và "Đặt lại mặc định" đều giữ nguyên kiểu nút cũ; chỉ khi bật trong Tùy chọn cho nhà phát triển › Tùy chỉnh hiệu ứng dock thì nhóm đó mới dùng dock.

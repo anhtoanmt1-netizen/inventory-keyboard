@@ -37,7 +37,7 @@ import kotlin.math.sin
  * (chạm, giữ lâu, giữ để lặp phím Xóa...), nên tắt dock ở một khu vực là khu vực đó trở lại đúng kiểu nút cũ.
  */
 data class DockStyle(
-    val enabled: Boolean = true,              // bật dock cho khu vực này
+    val enabled: Boolean = false,             // bật dock cho khu vực này (MẶC ĐỊNH TẮT: giữ kiểu nút cũ cho tới khi bật trong Tùy chọn nhà phát triển)
     val edge: Int = EDGE_TOP,                 // cạnh phát sáng: trên / dưới
     val shape: Int = SHAPE_ROUNDED,           // hình dạng thanh: viên thuốc / bo vừa / vuông
     val labels: Int = LABELS_ACTIVE,          // nhãn dưới biểu tượng: luôn hiện / chỉ nút đang sáng / ẩn

@@ -292,7 +292,7 @@ private class GuideBuilder(private val a: Activity, private val host: LinearLayo
 
         item(
             "Thanh dock đèn rọi",
-            "• Mỗi nhóm nút (hàng trên, hàng dưới, Công cụ) là một thanh kính; đèn rọi sáng ở nút đang bật: chế độ hiện tại, camera, flash, luôn sáng, tự Enter, âm thanh.\n" +
+            "• Tính năng tùy chọn, mặc định TẮT (nút giữ kiểu cũ). Khi bật cho một nhóm, nhóm nút (hàng trên, hàng dưới, Công cụ) thành một thanh kính; đèn rọi sáng ở nút đang bật: chế độ hiện tại, camera, flash, luôn sáng, tự Enter, âm thanh.\n" +
                 "• Nút hành động như Xóa, Enter sáng thoáng khi chạm; ánh sáng nhẹ đi theo ngón tay.\n" +
                 "• Hình dạng, nhãn, kiểu đèn (tắt rồi sáng / trượt), màu đèn, cường độ chỉnh riêng từng nhóm trong Tùy chọn cho nhà phát triển (mục ẩn) › Tùy chỉnh hiệu ứng dock (có xem trước, lưu và áp dụng riêng); tắt dock để về kiểu nút cũ.",
             "Chức năng các nút không đổi khi bật hay tắt dock.",
