@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -101,7 +102,19 @@ class SelectTextView(ctx: Context, accent: Int) : TextView(ctx) {
         invalidate()
     }
 
+    private var lastTick = 0L
+
+    /** Rung rất nhẹ mỗi khi mép vùng chọn đi qua một ký tự mới (theo công tắc và cường độ rung trong cài đặt). */
+    private fun tickChar() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTick < 28L) return      // kéo rất nhanh thì giãn nhịp để không bị ù
+        lastTick = now
+        Haptics.tickIfEnabled(context)
+    }
+
     private fun applyDrag(x: Float, y: Float) {
+        val os = selStart
+        val oe = selEnd
         when (mode) {
             CREATE -> {
                 val off = offsetAt(x, y)
@@ -113,6 +126,7 @@ class SelectTextView(ctx: Context, accent: Int) : TextView(ctx) {
                 if (off != fixed) { selStart = minOf(fixed, off); selEnd = maxOf(fixed, off) }
             }
         }
+        if (selStart != os || selEnd != oe) tickChar()      // vùng chọn vừa thêm / bớt ký tự
         invalidate()
     }
 

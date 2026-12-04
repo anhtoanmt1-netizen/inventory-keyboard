@@ -139,7 +139,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private var lastActivity = 0L                    // lần quét / bật camera gần nhất (cho tự tắt khi rảnh)
     private var tone: ToneGenerator? = null
 
-    private var mode = 0        // 0 = QUÉT, 1 = GÕ PHÍM, 2 = CLIPBOARD
+    private var mode = 1        // 0 = QUÉT, 1 = GÕ PHÍM, 2 = CLIPBOARD (mỗi lần bàn phím hiện ra luôn bắt đầu ở GÕ PHÍM, không nhớ bảng đã dùng lần trước)
     private var searchActive = false   // đang gõ từ khóa tìm kiếm Clipboard bằng bàn phím
     private var searchText = ""
     private var layer = 0       // 0 chữ, 1 ký hiệu, 2 ký hiệu phụ
@@ -645,7 +645,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         bind(m.getValue("scan"), hint("scan")) { setMode(0) }
         bind(m.getValue("type"), hint("type")) { setMode(1) }
         bind(m.getValue("clip"), hint("clip")) { setMode(2) }
-        bind(m.getValue("settings"), hint("settings")) { openSettings() }
+        bind(m.getValue("settings"), hint("settings")) { confirmOpenSettings() }
         bind(m.getValue("switch"), hint("switch")) { showPicker() }
         bind(m.getValue("hide"), hint("hide")) { requestHideSelf(0) }
         bind(m.getValue("cam"), hint("cam")) {
@@ -889,14 +889,27 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         }
     }
 
-    /** Phương án dự phòng khi máy không cho phép cửa sổ nổi: chèn ngay dưới hàng trên. */
+    /**
+     * Phương án dự phòng khi máy không cho phép cửa sổ nổi: chèn ngay TRÊN hàng trên (giống vị trí của bảng nổi),
+     * canh theo nút Công cụ bằng cùng hàm vị trí với bảng nổi và bản xem trước.
+     */
     private fun showToolsInline() {
         val r = root as? ViewGroup ?: return
         (toolsBox.parent as? ViewGroup)?.removeView(toolsBox)
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(dp(8), dp(2), dp(8), dp(4)); gravity = Gravity.START
+        val dm = resources.displayMetrics
+        var cx = r.width / 2
+        val tb = btnMap["tools"]
+        if (tb != null && tb.isAttachedToWindow) {
+            val rl = IntArray(2); val tl = IntArray(2)
+            r.getLocationInWindow(rl); tb.getLocationInWindow(tl)
+            cx = tl[0] - rl[0] + tb.width / 2
         }
-        r.addView(toolsBox, (r.indexOfChild(topArea) + 1).coerceAtLeast(0), lp)
+        val w = toolsBox.measuredWidth.coerceAtLeast(1)
+        val x = ScanButtons.toolsPanelX(curLay.toolsStyle, dm.density, cx, w, if (r.width > 0) r.width else dm.widthPixels)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(x, dp(2), dp(8), dp(4)); gravity = Gravity.START
+        }
+        r.addView(toolsBox, r.indexOfChild(topArea).coerceAtLeast(0), lp)
         toolsInline = true
     }
 
@@ -1137,6 +1150,14 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         updateHeightBar()
     }
 
+    private var confirmDialog: ConfirmDialog? = null
+
+    /** Bấm bánh răng: hỏi xác nhận rồi mới ẩn bàn phím và mở màn hình cài đặt (tránh bấm nhầm khi đang quét / nhập). */
+    private fun confirmOpenSettings() {
+        val dlg = confirmDialog ?: ConfirmDialog(this).also { confirmDialog = it }
+        dlg.show("Mở cài đặt?", "Bàn phím sẽ ẩn và màn hình cài đặt sẽ được mở. Bạn có muốn mở cài đặt không?", "Mở cài đặt") { openSettings() }
+    }
+
     private fun openSettings() {
         try {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1206,6 +1227,9 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         windowVisible = true
         registry.currentState = Lifecycle.State.RESUMED
         lastSeen.clear()
+        // Mỗi lần bàn phím hiện ra đều mở ở bảng GÕ PHÍM, không giữ lại Quét / Clipboard của lần dùng trước
+        // (chỉ tính khi cửa sổ bàn phím hiện lại, còn chuyển ô nhập khác lúc đang quét thì không bị đổi bảng).
+        if (root != null && mode != 1) setMode(1)
         syncFromSettings()
         if (prefs.keySound) sounds()
         ingestClipboard(true) // lấy nội dung đã sao chép trong lúc bàn phím chưa chạy
@@ -1244,6 +1268,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         if (::toolsBox.isInitialized) { flyoutOpen = false; toolsMode = 0; toolsBox.animate().cancel(); hideToolsPanel() }
         clipViewer?.dismiss()
         heightKeypad?.dismiss()
+        confirmDialog?.dismiss()
         stopCamera()
         applyScreenFlags(false)
         registry.currentState = Lifecycle.State.CREATED

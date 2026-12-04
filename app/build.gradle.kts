@@ -11,8 +11,8 @@ android {
         applicationId = "com.inventory.scannerkeyboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "2.11.0"
+        versionCode = 18
+        versionName = "2.11.1"
     }
     buildTypes {
         release { isMinifyEnabled = false }

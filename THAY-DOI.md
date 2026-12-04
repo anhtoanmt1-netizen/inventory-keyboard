@@ -141,3 +141,10 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - Không sửa: `BarcodeAnalyzer`, `ScanOverlayView`, `onCode()`, `KeySound`, `TelexEngine`, `ClipStore`, `App`.
 - Phiên bản 2.11.0 (versionCode 17).
 - **Mặc định TẮT dock ở cả ba nhóm**: cài mới, nâng cấp từ bản cũ và "Đặt lại mặc định" đều giữ nguyên kiểu nút cũ; chỉ khi bật trong Tùy chọn cho nhà phát triển › Tùy chỉnh hiệu ứng dock thì nhóm đó mới dùng dock.
+
+## 2.11.1
+- **Luôn mở ở bàn phím**: mỗi lần cửa sổ bàn phím hiện ra đều vào bảng GÕ PHÍM, không nhớ bảng Quét / Clipboard của lần dùng trước (`mode` mặc định 1; `onWindowShown` đưa về 1). Chuyển sang ô nhập khác mà bàn phím không ẩn thì không bị đổi bảng, nên đang quét liên tục vẫn giữ chế độ Quét. Camera không tự bật khi mở bàn phím.
+- **Bánh răng Cài đặt hỏi xác nhận**: bấm biểu tượng bánh răng hiện hộp "Mở cài đặt?" (Hủy / Mở cài đặt), đồng ý mới ẩn bàn phím và mở cài đặt. Hộp là cửa sổ phụ của bàn phím (`ConfirmDialog.kt`, cùng cách dựng với `HeightKeypad`), tự đóng khi bàn phím ẩn.
+- **Nhóm Công cụ nằm TRÊN Hàng trên**: bảng nổi vẫn đặt phía trên bàn phím; phương án dự phòng (máy không cho cửa sổ nổi) trước đây chèn DƯỚI hàng trên, nay chèn TRÊN hàng trên và canh theo nút Công cụ bằng cùng hàm `toolsPanelX` với bảng nổi và bản xem trước.
+- **Xem văn bản Clipboard**: giữ vào chữ rồi kéo để mở rộng vùng chọn từng ký tự, mỗi ký tự mới đi qua rung nhẹ một nhịp (theo công tắc và cường độ "rung khi chạm / gõ phím"; giãn nhịp khi kéo rất nhanh); kéo hai mốc cũng rung theo từng ký tự.
+- Phiên bản 2.11.1 (versionCode 18).

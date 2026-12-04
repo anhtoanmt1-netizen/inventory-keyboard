@@ -146,7 +146,7 @@ class ClipViewer(
             card.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
             val selRow = LinearLayout(svc).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             selRow.addView(TextView(svc).apply {
-                text = "Giữ vào chữ để chọn, kéo hai mốc để chọn đoạn tùy ý, rồi bấm Sao chép."
+                text = "Giữ vào chữ rồi kéo để mở rộng từng ký tự (rung nhẹ mỗi ký tự), kéo hai mốc để chỉnh, rồi bấm Sao chép."
                 textSize = 10f; setTextColor(col(R.color.muted))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             selRow.addView(button("Chọn hết", false) { tv.selectAll() }, LinearLayout.LayoutParams(dp(72), dp(30)).apply { marginStart = dp(6) })
