@@ -200,7 +200,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> stopCamera()
+                Intent.ACTION_SCREEN_OFF -> { stopCamera(); resetModePending = true; applyDefaultMode() }
                 Intent.ACTION_USER_PRESENT ->
                     if (windowVisible && mode == 0 && prefs.autoStart && root != null) startCamera()
             }
@@ -477,6 +477,15 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         telex.reset() // sang ô nhập khác: bỏ từ đang gõ dở
+        // Chuyển sang ứng dụng khác = đã rời ứng dụng cũ: lần hiện này vào bảng GÕ PHÍM. Cùng ứng dụng (quét liên tục) thì giữ nguyên bảng.
+        val pkg = info?.packageName
+        if (pkg != null) {
+            if (lastPkg != null && lastPkg != pkg) {
+                resetModePending = true
+                if (windowVisible) { applyDefaultMode(); resetModePending = false }
+            }
+            lastPkg = pkg
+        }
     }
 
     /** Người dùng chạm sang chỗ khác trong ô nhập → kết thúc từ đang gõ dở. */
@@ -1200,6 +1209,17 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         updateUi()
     }
 
+    // Mở lại ứng dụng sau khi đã dùng xong thì luôn vào bảng GÕ PHÍM (không nhớ Quét / Clipboard của lần trước).
+    // "Dùng xong" = tắt màn hình, chuyển sang ứng dụng khác, hoặc bàn phím ẩn quá AWAY_RESET_MS.
+    private var hiddenAt = 0L
+    private var lastPkg: String? = null
+    private var resetModePending = false
+    private val AWAY_RESET_MS = 60_000L
+
+    private fun applyDefaultMode() {
+        if (root != null && mode != 1) setMode(1)
+    }
+
     private fun setMode(m: Int) {
         if (searchActive) { searchActive = false; searchBar.visibility = View.GONE }
         if (mode == 2 && m != 2) clipPanel?.endSelect()
@@ -1227,9 +1247,12 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         windowVisible = true
         registry.currentState = Lifecycle.State.RESUMED
         lastSeen.clear()
-        // Mỗi lần bàn phím hiện ra đều mở ở bảng GÕ PHÍM, không giữ lại Quét / Clipboard của lần dùng trước
-        // (chỉ tính khi cửa sổ bàn phím hiện lại, còn chuyển ô nhập khác lúc đang quét thì không bị đổi bảng).
-        if (root != null && mode != 1) setMode(1)
+        // Chỉ về bảng GÕ PHÍM khi người dùng đã rời ứng dụng thật sự (xem applyDefaultMode). Bàn phím ẩn / hiện thoáng qua
+        // (ví dụ sau mỗi lần quét, mã được nhập kèm Enter) thì giữ nguyên bảng đang dùng để quét liên tục.
+        val away = hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt > AWAY_RESET_MS
+        if (resetModePending || away) applyDefaultMode()
+        resetModePending = false
+        hiddenAt = 0L
         syncFromSettings()
         if (prefs.keySound) sounds()
         ingestClipboard(true) // lấy nội dung đã sao chép trong lúc bàn phím chưa chạy
@@ -1263,6 +1286,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     override fun onWindowHidden() {
         super.onWindowHidden()
         windowVisible = false
+        hiddenAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(repeatRunnable)   // đang giữ phím Xóa mà bàn phím ẩn đi thì dừng lặp
         telex.reset()
         if (::toolsBox.isInitialized) { flyoutOpen = false; toolsMode = 0; toolsBox.animate().cancel(); hideToolsPanel() }

@@ -148,3 +148,9 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - **Nhóm Công cụ nằm TRÊN Hàng trên**: bảng nổi vẫn đặt phía trên bàn phím; phương án dự phòng (máy không cho cửa sổ nổi) trước đây chèn DƯỚI hàng trên, nay chèn TRÊN hàng trên và canh theo nút Công cụ bằng cùng hàm `toolsPanelX` với bảng nổi và bản xem trước.
 - **Xem văn bản Clipboard**: giữ vào chữ rồi kéo để mở rộng vùng chọn từng ký tự, mỗi ký tự mới đi qua rung nhẹ một nhịp (theo công tắc và cường độ "rung khi chạm / gõ phím"; giãn nhịp khi kéo rất nhanh); kéo hai mốc cũng rung theo từng ký tự.
 - Phiên bản 2.11.1 (versionCode 18).
+
+## 2.11.2: sửa lỗi quét xong bị nhảy về bảng bàn phím
+- **Nguyên nhân**: ở 2.11.1, mỗi lần cửa sổ bàn phím hiện lại đều bị đưa về bảng GÕ PHÍM. Sau mỗi lần quét, mã được nhập kèm Enter nên bàn phím ẩn rồi hiện lại, dẫn đến bảng Scan bị thay bằng bảng bàn phím.
+- **Sửa**: bàn phím ẩn / hiện thoáng qua thì GIỮ NGUYÊN bảng đang dùng (như bản gốc), quét liên tục không bị gián đoạn.
+- **Chỉ về bảng GÕ PHÍM khi đã không dùng hẳn ứng dụng**: tắt màn hình, chuyển sang ứng dụng khác (đổi gói ứng dụng của ô nhập), hoặc bàn phím ẩn quá 60 giây (`AWAY_RESET_MS`). Mở lại sau đó luôn vào bảng bàn phím, không nhớ Quét / Clipboard.
+- Phiên bản 2.11.2 (versionCode 19).
