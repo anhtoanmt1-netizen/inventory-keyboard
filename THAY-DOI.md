@@ -154,3 +154,12 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - **Sửa**: bàn phím ẩn / hiện thoáng qua thì GIỮ NGUYÊN bảng đang dùng (như bản gốc), quét liên tục không bị gián đoạn.
 - **Chỉ về bảng GÕ PHÍM khi đã không dùng hẳn ứng dụng**: tắt màn hình, chuyển sang ứng dụng khác (đổi gói ứng dụng của ô nhập), hoặc bàn phím ẩn quá 60 giây (`AWAY_RESET_MS`). Mở lại sau đó luôn vào bảng bàn phím, không nhớ Quét / Clipboard.
 - Phiên bản 2.11.2 (versionCode 19).
+
+## 2.11.3: tách `ScannerKeyboardService` thành các lớp nhỏ (chỉ đổi cấu trúc, không đổi hành vi)
+`ScannerKeyboardService.kt` giảm từ 1.622 xuống khoảng 1.100 dòng. Ba nhóm chức năng được chuyển NGUYÊN VĂN sang file riêng, mỗi nhóm giao tiếp với service qua một interface `Host` nhỏ:
+- **`ScanController.kt`**: camera (CameraX 1.280x720, `KEEP_ONLY_LATEST`), `onCode()` (chống trùng, độ trễ sau quét, gửi Enter), bíp / rung, tự tắt camera khi rảnh. Logic quét, thứ tự thao tác và mọi giá trị độ nhạy giữ nguyên từng dòng.
+- **`ClipController.kt`**: thu nội dung sao chép vào kho, dán một / nhiều mục, sao chép ngược lên khay nhớ tạm, mở bảng xem (`ClipViewer`). Bảng danh sách `ClipPanel` (giao diện) vẫn do service dựng.
+- **`HeightController.kt`**: thanh kéo chiều cao, hiển thị px, nhấn đúp để nhập, khóa riêng từng bảng, chiều cao mặc định 1250 px. Hằng số `CLIP_MIN` / `CLIP_MAX` / `KEY_ROW_MIN` / `KEY_ROW_MAX` nay nằm trong `HeightController`.
+- Service giữ: vòng đời bàn phím, giao diện / dock, bảng Công cụ nổi, gõ phím (Telex, phím Space), tìm kiếm Clipboard. Còn có thể tách tiếp bảng Công cụ và phần gõ phím ở lần sau.
+- Dọn 21 import không còn dùng. Phiên bản 2.11.3 (versionCode 20).
+- **Chưa biên dịch trong môi trường soạn thảo** (không có Android SDK): hãy build bằng GitHub Actions và thử: quét liên tục, dán / sao chép Clipboard, kéo / khóa / nhập chiều cao ở cả 3 bảng.
