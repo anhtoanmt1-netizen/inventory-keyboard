@@ -9,17 +9,12 @@ import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import android.widget.PopupWindow
 import android.widget.Toast
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -29,7 +24,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import kotlin.math.abs
 
 /**
  * Keyboard Scan - SPX: bàn phím Android có camera quét mã ngay trong bàn phím.
@@ -57,28 +51,19 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private lateinit var panelType: LinearLayout
     private lateinit var btnArea: LinearLayout       // hàng nút dưới (bảng Scan)
     private lateinit var topArea: LinearLayout       // hàng nút trên (hiện ở mọi chế độ)
-    private lateinit var toolsBox: FrameLayout       // nhóm Công cụ: bảng nổi phía trên bàn phím (PopupWindow)
-    private lateinit var toolsRow: LinearLayout
-    private var toolsPopup: PopupWindow? = null
-    private var toolsPopupFailed = false            // máy không hiển thị đúng cửa sổ nổi: dùng phương án dự phòng
     private lateinit var gapBelowCamera: View        // khoảng trống giữa khung camera và hàng dưới
-    private var toolsInline = false                  // phương án dự phòng: hiện ngay trong bàn phím nếu máy không cho cửa sổ nổi
     private var curLay: ScanLayout = ScanLayout()    // bố cục nút đang dùng (mỗi khu vực có bộ thông số riêng)
     private lateinit var creditView: CreditView
     private var creditRaw = "\u0000"
     private var btnMap: Map<String, ImageView> = emptyMap()
     private var customKeys: Set<String> = emptySet()   // nút đang dùng ảnh PNG riêng (không đổi biểu tượng theo trạng thái)
-    private var toolKeys: List<String> = emptyList()   // nút trong nhóm Công cụ theo bố cục hiện tại
-    private var toolsMode = 0                          // 0 danh sách công cụ, 1 chọn nhanh âm thanh
     private var spaceStyle = SpaceStyle()
-    private var spaceView: TextView? = null
     private var layoutSig = ""
 
     // ---- Giao diện tùy chỉnh (xem KbTheme.kt / ThemeRender.kt) ----
     private var themeRaw = "\u0000"            // chuỗi giao diện đã nạp; đổi là biết cần dựng lại
     private var styleScan = PanelStyle()
     private var styleKb = PanelStyle()
-    private val keyViews = ArrayList<View>()    // các phím đang có trên bảng gõ, để áp font / màu chữ
     private var statusColor0 = 0
     private var hintColor0 = 0
     private var scanTextCaptured = false
@@ -88,7 +73,6 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private var fxTools: FxDrawable? = null     // hiệu ứng chạm + ánh sáng trên nhóm Công cụ
     private var scanButtonViews: List<View> = emptyList()   // nút ở hàng dưới
     private var topViews: List<View> = emptyList()          // nút ở hàng trên
-    private var toolViews: List<View> = emptyList()         // nút trong nhóm Công cụ
     private var dockTop: DockDrawable? = null               // thanh dock đèn rọi của hàng trên (null = dock tắt)
     private var dockBottom: DockDrawable? = null            // ... của hàng dưới
     private var dockTools: DockDrawable? = null             // ... của nhóm Công cụ
@@ -97,26 +81,20 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // Các controller tách riêng (dựng ở onCreate): quét mã + camera, Clipboard, chiều cao các bảng
+    // Các controller tách riêng (dựng ở onCreate): quét mã + camera, Clipboard, chiều cao các bảng, nhóm Công cụ, gõ phím
     private lateinit var scanCtl: ScanController
     private lateinit var clipCtl: ClipController
     private lateinit var heightCtl: HeightController
+    private lateinit var toolsCtl: ToolsController
+    private lateinit var typingCtl: TypingController
 
     private var windowVisible = false
-    private var flyoutOpen = false
 
     private var mode = 1        // 0 = QUÉT, 1 = GÕ PHÍM, 2 = CLIPBOARD (mỗi lần bàn phím hiện ra luôn bắt đầu ở GÕ PHÍM, không nhớ bảng đã dùng lần trước)
     private var searchActive = false   // đang gõ từ khóa tìm kiếm Clipboard bằng bàn phím
     private var searchText = ""
-    private var layer = 0       // 0 chữ, 1 ký hiệu, 2 ký hiệu phụ
-    private var shift = 0       // 0 thường, 1 hoa một lần, 2 CAPS LOCK
-    private val letterKeys = ArrayList<Pair<TextView, Char>>()
-    private var shiftKey: ImageView? = null
 
-    // --- Gõ tiếng Việt (Telex) và âm thanh phím ---
-    private val telex = TelexEngine()
-    private var vn = true                 // mặc định tiếng Việt mỗi khi bàn phím được tạo
-    private var lastComposeAt = 0L
+    // --- Âm thanh phím ---
     private var soundHolder: KeySound? = null
     private fun sounds(): KeySound? {
         if (soundHolder == null) soundHolder = try { KeySound(this) } catch (_: Throwable) { null }
@@ -169,9 +147,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         scanCtl = ScanController(this, prefs, this, registry, scanHost)
         clipCtl = ClipController(this, clipHost)
         heightCtl = HeightController(this, prefs, heightHost)
+        toolsCtl = ToolsController(this, prefs, toolsHost)
+        typingCtl = TypingController(this, typingHost)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
         getSharedPreferences(ThemeStore.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
-        vn = true
         clipCtl.register()
         try {
             val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }
@@ -180,7 +159,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     }
 
     // =====================================================================
-    //  CLIPBOARD
+    //  PANEL CLIPBOARD, TÌM KIẾM VÀ TRẠNG THÁI CHUNG
     // =====================================================================
     private var clipPanel: ClipPanel? = null
 
@@ -198,7 +177,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private fun startSearch() {
         searchActive = true
         searchText = clipPanel?.query ?: ""
-        finishComposing()
+        typingCtl.finishComposing()
         panelClipHost.visibility = View.GONE
         panelType.visibility = View.VISIBLE
         searchBar.visibility = View.VISIBLE
@@ -228,7 +207,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        telex.reset() // sang ô nhập khác: bỏ từ đang gõ dở
+        typingCtl.resetTelex() // sang ô nhập khác: bỏ từ đang gõ dở
         // Chuyển sang ứng dụng khác = đã rời ứng dụng cũ: lần hiện này vào bảng GÕ PHÍM. Cùng ứng dụng (quét liên tục) thì giữ nguyên bảng.
         val pkg = info?.packageName
         if (pkg != null) {
@@ -246,12 +225,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (!telex.isEmpty && SystemClock.elapsedRealtime() - lastComposeAt > 150 &&
-            (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
-        ) {
-            telex.reset()
-            currentInputConnection?.finishComposingText()
-        }
+        typingCtl.onSelectionChanged(newSelStart, newSelEnd, candidatesEnd)
     }
 
     // =====================================================================
@@ -274,7 +248,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         panelType = v.findViewById(R.id.panelType)
         btnArea = v.findViewById(R.id.btnArea)
         topArea = v.findViewById(R.id.topArea)
-        buildToolsBox()
+        toolsCtl.build()
         gapBelowCamera = v.findViewById(R.id.gapBelowCamera)
         creditView = v.findViewById(R.id.creditView)
 
@@ -289,7 +263,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
             if (bottom - top != oldBottom - oldTop) heightCtl.updateBar()
             heightCtl.applyDefaultOnce()
         }
-        buildTypePanel()
+        typingCtl.build()
         v.findViewById<View>(R.id.btnSearchDone).setOnClickListener { endSearch() }
         clipPanel?.release()
         clipPanel = ClipPanel(this, clipCtl.store, object : ClipPanel.Callbacks {
@@ -305,10 +279,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         }
         Fonts.apply(v)
         fxKb?.detach(); fxScan?.detach(); fxTop?.detach(); fxTools?.detach()
-        fxKb = FxDrawable(panelType) { keyViews }.also { it.attach() }
+        fxKb = FxDrawable(panelType) { typingCtl.keyViews }.also { it.attach() }
         fxScan = FxDrawable(btnArea) { scanButtonViews }.also { it.attach() }
         fxTop = FxDrawable(topArea) { topViews }.also { it.attach() }
-        fxTools = FxDrawable(toolsBox) { toolViews }.also { it.attach() }
+        fxTools = FxDrawable(toolsCtl.box) { toolsCtl.toolViews }.also { it.attach() }
         applyKbTheme()   // sau Fonts.apply để font theo giao diện không bị ghi đè
         applyScanTheme()
         refreshCredit()
@@ -337,13 +311,13 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         btnArea.addView(asm.bottom)
         topViews = asm.topViews
         scanButtonViews = asm.bottomViews
-        toolViews = asm.toolViews
-        toolKeys = lay.tools
+        toolsCtl.toolViews = asm.toolViews
+        toolsCtl.toolKeys = lay.tools
         // Khoảng cách phía trên / dưới của từng khu vực (mỗi khu vực có bộ thông số riêng)
         ScanButtons.applyAreaPads(this, lay, topArea, btnArea, gapBelowCamera)
         applyFxStyles()
         applyDocks(lay)
-        renderTools()
+        toolsCtl.render()
         layoutSig = json
         updateUi()
     }
@@ -361,7 +335,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         dockCustom = custom
         dockTop = setupDock(dockTop, topArea, lay, ScanLayout.AREA_TOP)
         dockBottom = setupDock(dockBottom, btnArea, lay, ScanLayout.AREA_BOTTOM)
-        dockTools = setupDock(dockTools, toolsBox, lay, ScanLayout.AREA_TOOLS)
+        dockTools = setupDock(dockTools, toolsCtl.box, lay, ScanLayout.AREA_TOOLS)
     }
 
     private fun setupDock(old: DockDrawable?, host: View, lay: ScanLayout, area: Int): DockDrawable? {
@@ -392,14 +366,9 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         fxTools?.style = ScanButtons.btnStyle(styleScan, curLay, ScanLayout.AREA_TOOLS)
     }
 
-    /** Nút đang nằm trong nhóm Công cụ: dùng xong thì nhóm tự thu lại. */
-    private fun afterToolUse(key: String) {
-        if (key in toolKeys) closeFlyoutSoon()
-    }
-
     private fun bindButtons(m: Map<String, ImageView>) {
         fun hint(k: String) = ScanLayout.HINTS[k] ?: ""
-        bind(m.getValue("tools"), hint("tools")) { toggleFlyout() }
+        bind(m.getValue("tools"), hint("tools")) { toolsCtl.toggleFlyout() }
         bind(m.getValue("scan"), hint("scan")) { setMode(0) }
         bind(m.getValue("type"), hint("type")) { setMode(1) }
         bind(m.getValue("clip"), hint("clip")) { setMode(2) }
@@ -407,30 +376,30 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         bind(m.getValue("switch"), hint("switch")) { showPicker() }
         bind(m.getValue("hide"), hint("hide")) { requestHideSelf(0) }
         bind(m.getValue("cam"), hint("cam")) {
-            if (scanCtl.isScanning) scanCtl.stopCamera() else scanCtl.startCamera(); afterToolUse("cam")
+            if (scanCtl.isScanning) scanCtl.stopCamera() else scanCtl.startCamera(); toolsCtl.afterToolUse("cam")
         }
-        bind(m.getValue("flash"), hint("flash")) { scanCtl.toggleTorch(); afterToolUse("flash") }
+        bind(m.getValue("flash"), hint("flash")) { scanCtl.toggleTorch(); toolsCtl.afterToolUse("flash") }
         bind(m.getValue("keepOn"), hint("keepOn")) {
             prefs.keepScreenOn = !prefs.keepScreenOn; applyScreenFlags()
-            say(if (prefs.keepScreenOn) "Luôn sáng: BẬT" else "Luôn sáng: TẮT"); afterToolUse("keepOn")
+            say(if (prefs.keepScreenOn) "Luôn sáng: BẬT" else "Luôn sáng: TẮT"); toolsCtl.afterToolUse("keepOn")
         }
         bind(m.getValue("dim"), hint("dim")) {
             prefs.dimScreen = !prefs.dimScreen; applyScreenFlags()
-            say(if (prefs.dimScreen) "Giảm sáng: ${prefs.dimPercent}%" else "Giảm sáng: TẮT"); afterToolUse("dim")
+            say(if (prefs.dimScreen) "Giảm sáng: ${prefs.dimPercent}%" else "Giảm sáng: TẮT"); toolsCtl.afterToolUse("dim")
         }
-        bindRepeat(m.getValue("del"), false) { handleDelete() }
-        bind(m.getValue("enter"), hint("enter")) { finishComposing(); sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
+        bindRepeat(m.getValue("del"), false) { typingCtl.handleDelete() }
+        bind(m.getValue("enter"), hint("enter")) { typingCtl.finishComposing(); sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
         bind(m.getValue("autoEnter"), hint("autoEnter")) {
             prefs.sendEnter = !prefs.sendEnter; updateUi()
-            say(if (prefs.sendEnter) "Tự Enter: BẬT" else "Tự Enter: TẮT"); afterToolUse("autoEnter")
+            say(if (prefs.sendEnter) "Tự Enter: BẬT" else "Tự Enter: TẮT"); toolsCtl.afterToolUse("autoEnter")
         }
         bind(m.getValue("sound"), hint("sound")) {
             prefs.keySound = !prefs.keySound
             if (prefs.keySound) keyClick()
             updateUi()
-            say(if (prefs.keySound) "Âm thanh phím: BẬT" else "Âm thanh phím: TẮT"); afterToolUse("sound")
+            say(if (prefs.keySound) "Âm thanh phím: BẬT" else "Âm thanh phím: TẮT"); toolsCtl.afterToolUse("sound")
         }
-        bind(m.getValue("soundPick"), hint("soundPick")) { openSoundPicker() }
+        bind(m.getValue("soundPick"), hint("soundPick")) { toolsCtl.openSoundPicker() }
     }
 
     private fun fxOf(v: View): FxDrawable? = when {
@@ -439,63 +408,6 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         fxTop?.owns(v) == true -> fxTop
         fxTools?.owns(v) == true -> fxTools
         else -> null
-    }
-
-    // ----- Nhóm Công cụ: danh sách nút, hoặc dải chọn nhanh âm thanh -----
-    private fun renderTools() {
-        if (!::toolsRow.isInitialized) return
-        toolsRow.removeAllViews()
-        if (toolsMode == 1) { renderSoundPicker(); dockChips(); return }
-        ScanButtons.fillTools(this, toolsRow, curLay, btnMap)
-        dockTools?.setRows(ScanButtons.rowsOf(curLay, ScanLayout.AREA_TOOLS, btnMap), dockLabels, dockCustom)
-        if (toolViews.isEmpty()) {
-            toolsRow.addView(TextView(this).apply {
-                text = "Nhóm Công cụ đang trống. Thêm nút trong Tùy chỉnh nút Scan."
-                textSize = 12f
-                setTextColor(ContextCompat.getColor(this@ScannerKeyboardService, R.color.muted))
-                setPadding(dp(8), dp(10), dp(8), dp(10))
-            })
-        }
-    }
-
-    private fun openSoundPicker() {
-        if (flyoutOpen) { toolsMode = 1; refreshToolsPanel() } else openFlyout(1)
-    }
-
-    /** Dải chọn nhanh âm thanh khi dock bật: các ô trong suốt, ô đang dùng sáng đèn như các nút khác. */
-    private fun dockChips() {
-        val dk = dockTools ?: return
-        val chips = ArrayList<View>()
-        for (i in 0 until toolsRow.childCount) chips.add(toolsRow.getChildAt(i))
-        for (c in chips) c.background = ScanButtons.dockItemBg(this, styleScan)
-        dk.setRows(listOf(chips), emptyMap(), emptySet())
-    }
-
-    /** Dải chọn nhanh âm thanh: nút quay lại và 8 kiểu âm thanh đánh số, chạm để chọn và nghe thử ngay. */
-    private fun renderSoundPicker() {
-        fun chip(label: String, on: Boolean, click: () -> Unit): TextView = TextView(this).apply {
-            text = label
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(ContextCompat.getColor(this@ScannerKeyboardService, R.color.text))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setBackgroundResource(R.drawable.bg_toggle)
-            isSelected = on
-            isClickable = true
-            setOnClickListener { click() }
-        }
-        val lp = { LinearLayout.LayoutParams(dp(40), dp(40)).apply { setMargins(dp(3), 0, dp(3), 0) } }
-        toolsRow.addView(chip("‹", false) { toolsMode = 0; refreshToolsPanel() }, lp())
-        for (i in KeySound.NAMES.indices) {
-            toolsRow.addView(chip("${i + 1}", prefs.keySoundType == i && prefs.keySound) {
-                prefs.keySound = true
-                prefs.keySoundType = i
-                keyClick()
-                say("Âm thanh phím: ${KeySound.NAMES[i]}")
-                updateUi()
-                refreshToolsPanel()
-            }, lp())
-        }
     }
 
     /** Nút thường: chạm thực hiện, giữ lâu hiện hướng dẫn, có hiệu ứng nhún nhẹ. */
@@ -575,146 +487,6 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
 
     private fun say(text: String) { if (::tvStatus.isInitialized) tvStatus.text = text }
 
-    // ----- Danh sách công cụ mở / thu có hoạt ảnh -----
-    private fun toggleFlyout() { if (flyoutOpen) closeFlyout() else openFlyout() }
-
-    /** Dựng khung nhóm Công cụ bằng code (nổi phía trên bàn phím nên không nằm trong layout XML). */
-    private fun buildToolsBox() {
-        val (box, row) = ScanButtons.newToolsBox(this)
-        toolsBox = box
-        toolsRow = row
-    }
-
-    /**
-     * Hiện nhóm Công cụ nổi ngay phía trên bàn phím, canh giữa theo nút Công cụ. Bảng nằm ngoài khung bàn phím
-     * (cửa sổ nổi) nên không làm tăng chiều cao mặc định của bàn phím; nhỏ gọn một hàng để ít che nội dung nhập.
-     */
-    private fun showToolsPanel() {
-        hideToolsPanel()
-        val dm = resources.displayMetrics
-        toolsBox.measure(
-            View.MeasureSpec.makeMeasureSpec(dm.widthPixels - dp(16), View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val w = toolsBox.measuredWidth
-        val h = toolsBox.measuredHeight
-        toolsBox.pivotX = w / 2f
-        toolsBox.pivotY = h.toFloat()
-        if (toolsPopupFailed) { showToolsInline(); return }
-        try {
-            val r = root ?: throw IllegalStateException("no root")
-            // Tọa độ của cửa sổ con tính theo cửa sổ bàn phím (không phải theo màn hình), nên nằm phía trên là giá trị âm.
-            val rw = IntArray(2)
-            r.getLocationInWindow(rw)
-            var cx = r.width / 2
-            val tb = btnMap["tools"]
-            if (tb != null && tb.isAttachedToWindow) {
-                val tw = IntArray(2)
-                tb.getLocationInWindow(tw)
-                cx = tw[0] + tb.width / 2
-            }
-            // Vị trí theo bộ thông số riêng của nhóm Công cụ (cùng hàm với bản xem trước)
-            val x = ScanButtons.toolsPanelX(curLay.toolsStyle, resources.displayMetrics.density, cx, w, r.width)
-            val y = rw[1] - h - dp(curLay.toolsStyle.padBottomDp)
-            val pw = PopupWindow(toolsBox, w, h, false)
-            pw.isClippingEnabled = false     // cho phép nằm ngoài khung bàn phím
-            pw.isTouchable = true
-            pw.isFocusable = false           // không cướp tiêu điểm nhập liệu
-            pw.isOutsideTouchable = false
-            pw.animationStyle = 0
-            pw.showAtLocation(r, Gravity.START or Gravity.TOP, x, y)
-            toolsPopup = pw
-            toolsBox.postDelayed({ verifyToolsPanel() }, 160L)   // chờ cửa sổ nổi dựng xong rồi mới kiểm tra
-        } catch (_: Throwable) {
-            toolsPopupFailed = true
-            showToolsInline()
-        }
-    }
-
-    /** Kiểm tra bảng nổi có thật sự hiện trong màn hình; nếu không (một số máy) thì chuyển sang phương án dự phòng. */
-    private fun verifyToolsPanel() {
-        if (!flyoutOpen || toolsInline || toolsPopup == null) return
-        val loc = IntArray(2)
-        toolsBox.getLocationOnScreen(loc)
-        val dm = resources.displayMetrics
-        val bad = !toolsBox.isAttachedToWindow || toolsBox.width == 0 || loc[1] < 0 ||
-            loc[1] + toolsBox.height > dm.heightPixels || loc[0] + toolsBox.width <= 0 || loc[0] >= dm.widthPixels
-        if (bad) {
-            toolsPopupFailed = true
-            try { toolsPopup?.dismiss() } catch (_: Throwable) { }
-            toolsPopup = null
-            showToolsInline()
-        }
-    }
-
-    /**
-     * Phương án dự phòng khi máy không cho phép cửa sổ nổi: chèn ngay TRÊN hàng trên (giống vị trí của bảng nổi),
-     * canh theo nút Công cụ bằng cùng hàm vị trí với bảng nổi và bản xem trước.
-     */
-    private fun showToolsInline() {
-        val r = root as? ViewGroup ?: return
-        (toolsBox.parent as? ViewGroup)?.removeView(toolsBox)
-        val dm = resources.displayMetrics
-        var cx = r.width / 2
-        val tb = btnMap["tools"]
-        if (tb != null && tb.isAttachedToWindow) {
-            val rl = IntArray(2); val tl = IntArray(2)
-            r.getLocationInWindow(rl); tb.getLocationInWindow(tl)
-            cx = tl[0] - rl[0] + tb.width / 2
-        }
-        val w = toolsBox.measuredWidth.coerceAtLeast(1)
-        val x = ScanButtons.toolsPanelX(curLay.toolsStyle, dm.density, cx, w, if (r.width > 0) r.width else dm.widthPixels)
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(x, dp(2), dp(8), dp(4)); gravity = Gravity.START
-        }
-        r.addView(toolsBox, r.indexOfChild(topArea).coerceAtLeast(0), lp)
-        toolsInline = true
-    }
-
-    private fun hideToolsPanel() {
-        try { toolsPopup?.dismiss() } catch (_: Throwable) { }
-        toolsPopup = null
-        toolsInline = false
-        (toolsBox.parent as? ViewGroup)?.removeView(toolsBox)
-    }
-
-    /** Vẽ lại nội dung bảng Công cụ đang mở (đổi sang dải chọn âm thanh và ngược lại) rồi canh lại kích thước. */
-    private fun refreshToolsPanel() {
-        renderTools()
-        if (flyoutOpen) showToolsPanel()
-    }
-
-    private fun openFlyout(startMode: Int = 0) {
-        toolsMode = startMode
-        flyoutOpen = true
-        renderTools()
-        showToolsPanel()
-        toolsBox.animate().cancel()
-        toolsBox.alpha = 0f
-        toolsBox.translationY = dp(8).toFloat()      // trồi lên từ phía nút Công cụ
-        toolsBox.scaleX = 0.92f
-        toolsBox.scaleY = 0.92f
-        toolsBox.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setDuration(190).setInterpolator(DecelerateInterpolator()).start()
-        val items: List<View> = if (toolsMode == 1) (0 until toolsRow.childCount).map { toolsRow.getChildAt(it) } else toolViews
-        items.forEachIndexed { i, item ->
-            item.alpha = 0f
-            item.animate().alpha(1f).setStartDelay(35L * i).setDuration(160).start()
-        }
-        updateUi()
-    }
-
-    private fun closeFlyout() {
-        if (!flyoutOpen) return
-        flyoutOpen = false
-        toolsBox.animate().cancel()
-        toolsBox.animate().alpha(0f).translationY(dp(6).toFloat()).scaleX(0.94f).scaleY(0.94f)
-            .setDuration(140).withEndAction { if (!flyoutOpen) { hideToolsPanel(); toolsMode = 0 } }.start()
-        updateUi()
-    }
-
-    private fun closeFlyoutSoon() { handler.postDelayed({ closeFlyout() }, 260) }
-
     private var confirmDialog: ConfirmDialog? = null
 
     /** Bấm bánh răng: hỏi xác nhận rồi mới ẩn bàn phím và mở màn hình cài đặt (tránh bấm nhầm khi đang quét / nhập). */
@@ -739,13 +511,13 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         sel("dim", prefs.dimScreen)
         sel("autoEnter", prefs.sendEnter)
         sel("sound", prefs.keySound)
-        sel("tools", flyoutOpen)
+        sel("tools", toolsCtl.isOpen)
         sel("scan", mode == 0)
         sel("type", mode == 1)
         sel("clip", mode == 2)
         if ("cam" !in customKeys) btnMap["cam"]?.setImageResource(if (scanCtl.isScanning) R.drawable.ic_camera else R.drawable.ic_camera_off)
         if ("sound" !in customKeys) btnMap["sound"]?.setImageResource(if (prefs.keySound) R.drawable.ic_volume else R.drawable.ic_volume_off)
-        if ("tools" !in customKeys) btnMap["tools"]?.setImageResource(if (flyoutOpen) R.drawable.ic_close else R.drawable.ic_tune)
+        if ("tools" !in customKeys) btnMap["tools"]?.setImageResource(if (toolsCtl.isOpen) R.drawable.ic_close else R.drawable.ic_tune)
         overlay.active = scanCtl.isScanning
         dockTop?.sync(); dockBottom?.sync(); dockTools?.sync()   // đèn rọi bám đúng trạng thái bật / tắt của từng nút
     }
@@ -779,12 +551,12 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private fun setMode(m: Int) {
         if (searchActive) { searchActive = false; searchBar.visibility = View.GONE }
         if (mode == 2 && m != 2) clipPanel?.endSelect()
-        finishComposing()
+        typingCtl.finishComposing()
         mode = m
         panelScan.visibility = if (m == 0) View.VISIBLE else View.GONE
         panelType.visibility = if (m == 1) View.VISIBLE else View.GONE
         panelClipHost.visibility = if (m == 2) View.VISIBLE else View.GONE
-        closeFlyout()
+        toolsCtl.closeFlyout()
         if (m != 0) scanCtl.stopCamera() else if (prefs.autoStart && !scanCtl.isScanning) scanCtl.startCamera()
         if (m == 2) clipPanel?.onShown()
         updateUi()
@@ -824,10 +596,10 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         val themeChanged = loadTheme()
         if (root == null) return
         if (themeChanged || prefs.scanLayoutJson != layoutSig) {
-            if (flyoutOpen) { flyoutOpen = false; toolsMode = 0; toolsBox.animate().cancel(); hideToolsPanel() }
+            toolsCtl.resetIfOpen()
             rebuildScanButtons()
         }
-        if (themeChanged) { buildTypePanel(); applyKbTheme(); applyScanTheme() }
+        if (themeChanged) { typingCtl.build(); applyKbTheme(); applyScanTheme() }
         refreshCredit()
     }
 
@@ -844,8 +616,8 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         windowVisible = false
         hiddenAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(repeatRunnable)   // đang giữ phím Xóa mà bàn phím ẩn đi thì dừng lặp
-        telex.reset()
-        if (::toolsBox.isInitialized) { flyoutOpen = false; toolsMode = 0; toolsBox.animate().cancel(); hideToolsPanel() }
+        typingCtl.resetTelex()
+        toolsCtl.dismissAll()
         clipCtl.dismissViewer()
         heightCtl.dismiss()
         confirmDialog?.dismiss()
@@ -868,21 +640,22 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         clipPanel?.release()
         clipCtl.release()
         heightCtl.dismiss()
-        if (::toolsBox.isInitialized) hideToolsPanel()
+        toolsCtl.release()
         dockTop?.release(); dockBottom?.release(); dockTools?.release()
         super.onDestroy()
     }
 
     // =====================================================================
-    //  KẾT NỐI VỚI CÁC CONTROLLER (ScanController, ClipController, HeightController)
-    //  Camera + quét mã nằm ở ScanController.kt, Clipboard ở ClipController.kt, chiều cao ở HeightController.kt.
+    //  KẾT NỐI VỚI CÁC CONTROLLER (Scan, Clip, Height, Tools, Typing)
+    //  Camera + quét mã: ScanController.kt, Clipboard: ClipController.kt, chiều cao: HeightController.kt,
+    //  nhóm Công cụ nổi: ToolsController.kt, bảng Gõ phím + Telex: TypingController.kt.
     // =====================================================================
     private val scanHost = object : ScanController.Host {
         override fun hasView(): Boolean = root != null
         override fun cameraPreview(): PreviewView = previewView
         override fun say(text: String) { this@ScannerKeyboardService.say(text) }
         override fun updateUi() { this@ScannerKeyboardService.updateUi() }
-        override fun finishComposing() { this@ScannerKeyboardService.finishComposing() }
+        override fun finishComposing() { typingCtl.finishComposing() }
         override fun inputConnection(): android.view.inputmethod.InputConnection? = currentInputConnection
         override fun sendEnterKey() { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
         override fun flashSuccess() { overlay.flashSuccess() }
@@ -896,8 +669,42 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private val clipHost = object : ClipController.Host {
         override fun inputConnection(): android.view.inputmethod.InputConnection? = currentInputConnection
         override fun editorInfo(): android.view.inputmethod.EditorInfo? = currentInputEditorInfo
-        override fun finishComposing() { this@ScannerKeyboardService.finishComposing() }
+        override fun finishComposing() { typingCtl.finishComposing() }
         override fun refreshPanel(force: Boolean) { clipPanel?.refresh(force) }
+    }
+
+    private val toolsHost = object : ToolsController.Host {
+        override fun root(): View? = this@ScannerKeyboardService.root
+        override fun topArea(): View = this@ScannerKeyboardService.topArea
+        override fun buttons(): Map<String, ImageView> = this@ScannerKeyboardService.btnMap
+        override fun layout(): ScanLayout = this@ScannerKeyboardService.curLay
+        override fun scanStyle(): PanelStyle = this@ScannerKeyboardService.styleScan
+        override fun dockTools(): DockDrawable? = this@ScannerKeyboardService.dockTools
+        override fun dockLabels(): Map<View, String> = this@ScannerKeyboardService.dockLabels
+        override fun dockCustom(): Set<View> = this@ScannerKeyboardService.dockCustom
+        override fun say(text: String) { this@ScannerKeyboardService.say(text) }
+        override fun updateUi() { this@ScannerKeyboardService.updateUi() }
+        override fun keyClick() { this@ScannerKeyboardService.keyClick() }
+    }
+
+    private val typingHost = object : TypingController.Host {
+        override fun inputConnection(): android.view.inputmethod.InputConnection? = currentInputConnection
+        override fun sendKey(code: Int) { sendDownUpKeyEvents(code) }
+        override fun panelType(): LinearLayout = this@ScannerKeyboardService.panelType
+        override fun styleKb(): PanelStyle = this@ScannerKeyboardService.styleKb
+        override fun spaceStyle(): SpaceStyle = this@ScannerKeyboardService.spaceStyle
+        override fun rowHeightPx(): Int = this@ScannerKeyboardService.rowHeightPx()
+        override fun searching(): Boolean = this@ScannerKeyboardService.searchActive
+        override fun searchAppend(s: String) { searchText += s; updateSearchBar() }
+        override fun searchBackspace() { searchText = searchText.dropLast(1); updateSearchBar() }
+        override fun endSearch() { this@ScannerKeyboardService.endSearch() }
+        override fun updateHeightBar() { heightCtl.updateBar() }
+        override fun pressEffect(v: View, sound: Boolean) { this@ScannerKeyboardService.pressEffect(v, sound) }
+        override fun bindRepeat(v: View, sound: Boolean, action: () -> Unit) { this@ScannerKeyboardService.bindRepeat(v, sound, action) }
+        override fun touchDown(v: View, e: MotionEvent) { this@ScannerKeyboardService.touchDown(v, e) }
+        override fun touchUp(v: View) { this@ScannerKeyboardService.touchUp(v) }
+        override fun keyClick() { this@ScannerKeyboardService.keyClick() }
+        override fun keyHaptic() { this@ScannerKeyboardService.keyHaptic() }
     }
 
     private val heightHost = object : HeightController.Host {
@@ -941,13 +748,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     private fun applyKbTheme() {
         fxKb?.style = styleKb
         KbLook.styleTypePanel(this, panelType, styleKb, fullWidthPx())
-        applyKbText()
-    }
-
-    private fun applyKbText() {
-        for (k in keyViews) if (k is TextView) {
-            if (k === spaceView) SpaceRender.styleLabel(k, styleKb, spaceStyle, vn) else ThemeRender.styleText(k, styleKb)
-        }
+        typingCtl.applyText()
     }
 
     /** Nền của bảng Scan + font của dòng trạng thái / gợi ý (bảng Scan không có chữ nào khác). */
@@ -959,137 +760,5 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
             scanTextCaptured = true
         }
         KbLook.styleScanPanel(this, panelScan, tvStatus, tvHint, styleScan, fullWidthPx(), statusColor0, hintColor0)
-    }
-
-    /** Thao tác thật của từng loại phím trên bảng Gõ phím (bản xem trước không có phần này). */
-    private val keyBinder = object : KeyBinder {
-        override fun onChar(v: View, c: Char, letter: Boolean) { v.setOnClickListener { typeChar(c, letter) }; pressEffect(v, true) }
-        override fun onLayer(v: View, target: Int) { v.setOnClickListener { layer = target; buildTypePanel() }; pressEffect(v, true) }
-        override fun onShift(v: View) { v.setOnClickListener { toggleShift() }; pressEffect(v, true) }
-        override fun onVn(v: View) { v.setOnClickListener { finishComposing(); vn = !vn; buildTypePanel() }; pressEffect(v, true) }
-        override fun onSymbol(v: View, s: String) { v.setOnClickListener { type(s) }; pressEffect(v, true) }
-        override fun onEnter(v: View) {
-            v.setOnClickListener {
-                if (searchActive) endSearch() else { finishComposing(); sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
-            }
-            pressEffect(v, true)
-        }
-        override fun onDelete(v: View) { bindRepeat(v, true) { handleDelete() } }
-        override fun onSpace(v: View) { bindSpace(v) }
-    }
-
-    private fun buildTypePanel() {
-        val b = TypePanelBuilder(this, styleKb, spaceStyle, rowHeightPx(), vn, layer, shift, keyBinder)
-        b.build(panelType)
-        keyViews.clear(); keyViews.addAll(b.keyViews)
-        letterKeys.clear(); letterKeys.addAll(b.letterKeys)
-        shiftKey = b.shiftKey
-        spaceView = b.spaceView
-        applyKbText()
-        refreshShift()
-        heightCtl.updateBar()
-    }
-
-    private fun typeChar(c: Char, letter: Boolean) {
-        val ch = if (letter && shift > 0) c.uppercaseChar() else c
-        if (vn && letter && !searchActive) telexKey(ch) else type(ch.toString())
-        if (letter && shift == 1) { shift = 0; refreshShift() }
-    }
-
-    private fun telexKey(ch: Char) {
-        val ic = currentInputConnection ?: return
-        telex.push(ch)
-        ic.setComposingText(telex.text(), 1)
-        lastComposeAt = SystemClock.elapsedRealtime()
-    }
-
-    /** Chèn văn bản thường (kết thúc từ Telex đang gõ dở trước). */
-    private fun type(s: String) {
-        if (searchActive) { searchText += s; updateSearchBar(); return }
-        finishComposing()
-        currentInputConnection?.commitText(s, 1)
-    }
-
-    /** Chốt từ đang gõ dở (giữ nguyên chữ đã hiện). */
-    private fun finishComposing() {
-        if (!telex.isEmpty) {
-            telex.reset()
-            currentInputConnection?.finishComposingText()
-        }
-    }
-
-    /** Xóa: nếu đang gõ dở một từ Telex thì bỏ phím cuối của từ đó, ngược lại xóa ký tự như bình thường. */
-    private fun handleDelete() {
-        if (searchActive) { searchText = searchText.dropLast(1); updateSearchBar(); return }
-        if (!telex.isEmpty) {
-            telex.backspace()
-            currentInputConnection?.setComposingText(if (telex.isEmpty) "" else telex.text(), 1)
-            lastComposeAt = SystemClock.elapsedRealtime()
-        } else {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        }
-    }
-
-    private fun toggleShift() {
-        shift = when (shift) { 0 -> 1; 1 -> 2; else -> 0 }
-        refreshShift()
-    }
-
-    /** Dịch con trỏ sang trái / phải một ký tự (kết thúc chữ Telex đang gõ dở trước). */
-    private fun moveCursor(dir: Int) {
-        finishComposing()
-        sendDownUpKeyEvents(if (dir > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
-        if (spaceStyle.swipeHaptic) keyHaptic()
-    }
-
-    private fun bindSpace(v: View) {
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downX = 0f
-        var lastX = 0f
-        var swiping = false
-        v.setOnTouchListener { view, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = e.x
-                    lastX = e.x
-                    swiping = false
-                    keyClick()
-                    keyHaptic()
-                    view.isPressed = true
-                    view.drawableHotspotChanged(e.x, e.y)
-                    touchDown(view, e)
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val sp = spaceStyle
-                    if (sp.swipe && !searchActive) {
-                        if (!swiping && abs(e.x - downX) > slop * 1.5f) { swiping = true; lastX = downX }
-                        if (swiping) {
-                            val step = dp(sp.swipeStep.coerceIn(6, 40)).toFloat()
-                            while (e.x - lastX >= step) { moveCursor(1); lastX += step }
-                            while (lastX - e.x >= step) { moveCursor(-1); lastX -= step }
-                        }
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    view.isPressed = false
-                    touchUp(view)
-                    val inside = e.x >= 0f && e.x <= view.width && e.y >= 0f && e.y <= view.height
-                    if (!swiping && inside) type(" ")
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
-                    touchUp(view)
-                }
-            }
-            true
-        }
-    }
-
-    private fun refreshShift() {
-        letterKeys.forEach { (tv, c) -> tv.text = if (shift > 0) c.uppercaseChar().toString() else c.toString() }
-        shiftKey?.apply {
-            setImageResource(if (shift == 2) R.drawable.ic_shift_lock else R.drawable.ic_shift)
-            isSelected = shift > 0
-        }
     }
 }

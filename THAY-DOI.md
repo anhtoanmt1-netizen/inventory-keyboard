@@ -163,3 +163,11 @@ Lấy từ 2 file xuất (SPX-caidat-20261202-1325, SPX-giaodien-20261202-1324) 
 - Service giữ: vòng đời bàn phím, giao diện / dock, bảng Công cụ nổi, gõ phím (Telex, phím Space), tìm kiếm Clipboard. Còn có thể tách tiếp bảng Công cụ và phần gõ phím ở lần sau.
 - Dọn 21 import không còn dùng. Phiên bản 2.11.3 (versionCode 20).
 - **Chưa biên dịch trong môi trường soạn thảo** (không có Android SDK): hãy build bằng GitHub Actions và thử: quét liên tục, dán / sao chép Clipboard, kéo / khóa / nhập chiều cao ở cả 3 bảng.
+
+## 2.11.4: tách tiếp nhóm Công cụ và bảng Gõ phím (chỉ đổi cấu trúc, không đổi hành vi)
+`ScannerKeyboardService.kt` giảm từ khoảng 1.100 xuống khoảng 770 dòng (từ 1.622 ở bản 2.11.2). Hai nhóm nữa được chuyển NGUYÊN VĂN sang file riêng, cùng cách giao tiếp qua interface `Host`:
+- **`ToolsController.kt`**: nhóm Công cụ nổi (PopupWindow + phương án dự phòng chèn trong bàn phím), kiểm tra bảng nổi có hiện đúng không, hoạt ảnh mở / thu, danh sách nút và dải chọn nhanh âm thanh. Bố cục nút, kiểu giao diện và dock vẫn do service giữ.
+- **`TypingController.kt`**: dựng bảng Gõ phím, gõ chữ / ký hiệu, Telex (`TelexEngine`), Shift / CAPS, phím Xóa, Enter và phím Space (vuốt ngang dịch con trỏ). Nhập từ khóa tìm kiếm Clipboard bằng bàn phím vẫn do service giữ (qua `searchAppend` / `searchBackspace` / `endSearch`).
+- Biến tên `inline` được đổi thành `isInline` vì là từ khóa mềm của Kotlin.
+- Service giờ gồm: vòng đời, dựng giao diện, bố cục nút Scan, dock, hiệu ứng chạm, hoạt động giữa các controller (xem mục "KẾT NỐI VỚI CÁC CONTROLLER"). Phiên bản 2.11.4 (versionCode 21).
+- **Chưa biên dịch trong môi trường soạn thảo**: hãy build bằng GitHub Actions và thử gõ Telex (kể cả xóa lùi), Shift / CAPS, đổi bảng ký hiệu, vuốt phím Space, mở / thu nhóm Công cụ, chọn nhanh âm thanh, tìm kiếm trong Clipboard bằng bàn phím.
