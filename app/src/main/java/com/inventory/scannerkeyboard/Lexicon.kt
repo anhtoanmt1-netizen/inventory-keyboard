@@ -52,6 +52,26 @@ class Lexicon(viWords: List<String>, enWords: List<String>, bigramLines: List<St
     /** Danh sách từ thường đứng sau [key] (từ khả năng cao nhất trước), hoặc null nếu không có. */
     fun nextWords(key: String): List<String>? = next[key]
 
+    /** Các khóa tra bảng từ đi liền nhau theo ngữ cảnh, khóa cụ thể (hai từ) trước: ("tôi đang", 1.0), ("đang", 0.6), ("<s>", 0.6). */
+    fun contextKeys(ctx: TextCtx): List<Pair<String, Float>> {
+        val p = ctx.prev
+        val out = ArrayList<Pair<String, Float>>()
+        if (p.size >= 2) out.add((p[p.size - 2] + " " + p[p.size - 1]) to 1.0f)
+        if (p.isNotEmpty()) out.add(p[p.size - 1] to 0.6f)
+        if (ctx.start || p.isEmpty()) out.add("<s>" to 0.6f)
+        return out
+    }
+
+    /** Điểm ngữ cảnh của [w]: dùng khóa cụ thể nhất có chứa [w], không có thì xuống khóa ngắn hơn. */
+    fun bigramScore(ctx: TextCtx, w: String): Float {
+        for ((k, wt) in contextKeys(ctx)) {
+            val lst = next[k] ?: continue
+            val i = lst.indexOf(w)
+            if (i >= 0) return wt * maxOf(0.1f, 1f - 0.15f * i)
+        }
+        return 0f
+    }
+
     companion object {
         const val R = 300f
 

@@ -85,4 +85,28 @@ class SuggestionEngineTest {
         assertEquals(r.map { it.lowercase() }.toSet().size, r.size)
         assertTrue(r.size <= 3)
     }
+
+    // ---- Mức 2: gợi ý chính tả và ô "giữ nguyên" ----
+    private val ac = AutoCorrectEngine({ TestLex.lex }, { null })
+    private val spellEngine = SuggestionEngine(TestLex.detector, { null }, ac) { TestLex.lex }
+
+    @Test fun unknownWordGetsLiteralSlotOnTheLeft() {
+        val ctx = TextCtx()
+        val dec = d.decide("helo", ctx)
+        val list = spellEngine.forComposing("helo", dec, ctx)
+        val slots = SuggestionEngine.arrange(list)
+        assertEquals(SugKind.LITERAL, slots[0]!!.kind)
+        assertEquals("helo", slots[0]!!.text)
+        assertEquals("\u201Chelo\u201D", slots[0]!!.label)
+        assertTrue(list.any { it.kind == SugKind.SPELL })
+    }
+
+    @Test fun noSpellNoiseForPrefixesOrUnrelatedWords() {
+        val ctx = TextCtx()
+        for (typed in listOf("applicat", "zorblax", "Hung")) {
+            val dec = d.decide(typed, ctx)
+            assertTrue("$typed không nên có ô giữ nguyên",
+                spellEngine.forComposing(typed, dec, ctx).none { it.kind == SugKind.LITERAL })
+        }
+    }
 }

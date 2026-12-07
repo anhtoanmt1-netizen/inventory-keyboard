@@ -69,8 +69,12 @@ class TypingController(
     private var vn = true                 // mặc định tiếng Việt mỗi khi bàn phím được tạo
     private var lastComposeAt = 0L
     @Volatile private var lexicon: Lexicon? = null
+    @Volatile private var user: UserModel? = null     // từ điển cá nhân và thói quen (chỉ trên máy)
     private val detector = LanguageDetector { lexicon }
-    private val engine = SuggestionEngine(detector) { lexicon }
+    private val autoCorrect = AutoCorrectEngine({ lexicon }, { user })
+    private val engine = SuggestionEngine(detector, { user }, autoCorrect) { lexicon }
+    private val undo = AutoCorrectUndo()
+    private var learnPolicyOk = false      // ô nhập cho phép học (không phải mật khẩu / email / URL / số / không cá nhân hóa)
     private val tracker = ContextTracker(detector)
     private val comp = CompositionManager(detector)
     private var bar: SuggestionBar? = null
@@ -83,6 +87,10 @@ class TypingController(
     init {
         LexiconLoader.loadAsync(svc.assets) { lex ->
             lexicon = lex
+            handler.post { refreshSuggestions() }
+        }
+        UserDataStore.loadAsync(svc) { m ->
+            user = m
             handler.post { refreshSuggestions() }
         }
     }
@@ -103,6 +111,8 @@ class TypingController(
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
             (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
         noSuggestions = cls == InputType.TYPE_CLASS_TEXT && (t and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        learnPolicyOk = LearningPolicy.allowed(t, info?.imeOptions ?: 0) && !passwordField
+        undo.clear()
         comp.reset()
         tracker.reset()
         syncBar()
@@ -139,6 +149,8 @@ class TypingController(
         override fun onEnter(v: View) {
             v.setOnClickListener {
                 if (host.searching()) host.endSearch() else {
+                    undo.clear()
+                    if (!comp.isEmpty) learnWord(comp.decision.display, false, comp.ctx)
                     finishComposing()
                     host.sendKey(KeyEvent.KEYCODE_ENTER)
                     tracker.markStale(); scheduleRefresh()
@@ -172,6 +184,7 @@ class TypingController(
 
     private fun telexKey(ch: Char) {
         val ic = host.inputConnection() ?: return
+        undo.clear()
         if (comp.isEmpty) {
             // Bắt đầu một từ mới: lấy ngữ cảnh câu (đọc ô nhập một lần mỗi từ, và chỉ khi vị trí con trỏ đã thay đổi)
             if (tracker.stale) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
@@ -187,6 +200,23 @@ class TypingController(
     /** Chèn văn bản thường (kết thúc từ Telex đang gõ dở trước). */
     private fun type(s: String) {
         if (host.searching()) { host.searchAppend(s); return }
+        undo.clear()
+        val ic = host.inputConnection()
+        if (ic != null && !comp.isEmpty && isSeparator(s)) {
+            // Chốt từ bằng dấu cách / dấu câu: học từ này và (nếu thật sự chắc chắn) tự sửa lỗi
+            val dec = comp.decision
+            val ctx = comp.ctx
+            val corr = if (correctionAllowed()) autoCorrect.evaluate(dec.display, dec, ctx, prefs.autoCorrect, prefs.autoAccent) else null
+            learnWord(corr?.corrected ?: dec.display, false, ctx)
+            if (corr != null) {
+                ic.commitText(corr.corrected + s, 1)      // thay vùng đang soạn bằng từ đã sửa cùng dấu phân cách
+                comp.reset()
+                tracker.append(corr.corrected + s)
+                undo.remember(corr.original, corr.corrected, s)
+                refreshSuggestions()
+                return
+            }
+        }
         finishComposing()
         host.inputConnection()?.commitText(s, 1)
         tracker.append(s)
@@ -213,11 +243,63 @@ class TypingController(
             lastComposeAt = SystemClock.elapsedRealtime()
             refreshSuggestions()
         } else {
+            if (tryUndoCorrection()) return
             host.sendKey(KeyEvent.KEYCODE_DEL)
             tracker.markStale()
             scheduleRefresh()
         }
     }
+
+    // =====================================================================
+    //  TỰ SỬA LỖI, HỌC THÓI QUEN, TỪ ĐIỂN CÁ NHÂN
+    // =====================================================================
+    private fun isSeparator(s: String): Boolean =
+        s.length == 1 && (s[0].isWhitespace() || ".,;:!?)".indexOf(s[0]) >= 0)
+
+    private fun correctionAllowed(): Boolean =
+        !passwordField && !noSuggestions && lexicon != null && (prefs.autoCorrect || prefs.autoAccent)
+
+    /** Ghi nhận một từ vừa được chốt (kèm hai từ đứng trước để học cặp từ). Không học nếu ô nhập không cho phép hoặc người dùng tắt. */
+    private fun learnWord(word: String, strong: Boolean, ctx: TextCtx) {
+        if (!learnPolicyOk || !prefs.learnHabits) return
+        val m = user ?: return
+        val w = word.lowercase()
+        val prev1 = if (ctx.start) "<s>" else ctx.prev.lastOrNull()
+        val prev2 = if (!ctx.start && ctx.prev.size >= 2) ctx.prev[ctx.prev.size - 2] else null
+        m.learn(w, prev1, prev2, strong, autoCorrect.inLexicon(w))
+        UserDataStore.scheduleSave()
+    }
+
+    /**
+     * Xóa lùi ngay sau một lần tự sửa: khôi phục đúng chữ người dùng đã gõ (giữ nguyên dấu cách / dấu câu, không nhảy con trỏ)
+     * và ghi nhớ để từ đó không bị tự sửa nữa. Chỉ làm khi chữ trước con trỏ đúng là "từ đã sửa + dấu phân cách".
+     */
+    private fun tryUndoCorrection(): Boolean {
+        val rec = undo.pending ?: return false
+        val ic = host.inputConnection()
+        if (ic == null) { undo.clear(); return false }
+        val n = undo.deleteCount()
+        if (!undo.canUndo(ic.getTextBeforeCursor(n, 0))) { undo.clear(); return false }
+        val restore = undo.restoreText()
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(n, 0)
+        ic.commitText(restore, 1)
+        ic.endBatchEdit()
+        undo.clear()
+        val m = user
+        if (m != null) {
+            val w = rec.original.lowercase()
+            m.reject(w)                                              // không bao giờ tự sửa từ này nữa
+            if (learnPolicyOk && prefs.learnHabits) m.learn(w, null, null, true, autoCorrect.inLexicon(w))
+            UserDataStore.scheduleSave()
+        }
+        tracker.markStale()
+        scheduleRefresh()
+        return true
+    }
+
+    /** Ghi dữ liệu đã học ra file ngay (gọi khi bàn phím ẩn). */
+    fun flushUserData() { UserDataStore.saveNow() }
 
     // =====================================================================
     //  THANH GỢI Ý
@@ -256,7 +338,7 @@ class TypingController(
 
     private fun showSuggestions(list: List<Suggestion>) {
         arranged = SuggestionEngine.arrange(list)
-        bar?.show(arranged.map { it?.text ?: "" })
+        bar?.show(arranged.map { it?.label ?: "" })
     }
 
     /** Tính lại gợi ý: đang soạn từ thì hoàn thiện từ / biến thể dấu, đang ở ranh giới giữa hai từ thì dự đoán từ kế tiếp. */
@@ -279,12 +361,29 @@ class TypingController(
     private fun pickSuggestion(slot: Int) {
         val s = arranged.getOrNull(slot) ?: return
         val ic = host.inputConnection() ?: return
+        undo.clear()
+        // Ngữ cảnh của từ này (trước khi nó được chèn) để học cặp từ
+        val ctx = if (!comp.isEmpty) comp.ctx else {
+            if (tracker.stale) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
+            tracker.current()
+        }
         val after = ic.getTextAfterCursor(1, 0)?.toString().orEmpty()
         val addSpace = after.isEmpty() || !(after[0].isWhitespace() || ".,;:!?)".indexOf(after[0]) >= 0)
         val text = s.text + if (addSpace) " " else ""
         ic.commitText(text, 1)            // thay thế vùng đang soạn nếu có
         comp.reset()
         tracker.append(text)
+        if (s.kind == SugKind.LITERAL) {
+            // "Giữ nguyên": người dùng chủ động xác nhận từ này là đúng, thêm vào từ điển cá nhân
+            val m = user
+            if (learnPolicyOk && m != null) {
+                val w = s.text.lowercase()
+                m.addExplicit(w, autoCorrect.inLexicon(w))
+                UserDataStore.scheduleSave()
+            }
+        } else {
+            learnWord(s.text, true, ctx)
+        }
         host.keyHaptic()
         refreshSuggestions()
     }

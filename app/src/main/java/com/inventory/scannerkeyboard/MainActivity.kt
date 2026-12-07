@@ -133,6 +133,15 @@ class MainActivity : Activity() {
         sw(R.id.swSuggest).setOnCheckedChangeListener { _, on -> p.suggestEnabled = on }
         sw(R.id.swAutoLang).isChecked = p.autoLang
         sw(R.id.swAutoLang).setOnCheckedChangeListener { _, on -> p.autoLang = on }
+        sw(R.id.swAutoCorrect).isChecked = p.autoCorrect
+        sw(R.id.swAutoCorrect).setOnCheckedChangeListener { _, on -> p.autoCorrect = on }
+        sw(R.id.swAutoAccent).isChecked = p.autoAccent
+        sw(R.id.swAutoAccent).setOnCheckedChangeListener { _, on -> p.autoAccent = on }
+        sw(R.id.swLearn).isChecked = p.learnHabits
+        sw(R.id.swLearn).setOnCheckedChangeListener { _, on -> p.learnHabits = on }
+        findViewById<View>(R.id.btnPersonalDict).setOnClickListener { showPersonalDictionary() }
+        findViewById<View>(R.id.btnClearLearned).setOnClickListener { confirmClearLearned() }
+        refreshLearnInfo()
         sw(R.id.swKeySound).isChecked = p.keySound
         sw(R.id.swKeySound).setOnCheckedChangeListener { _, on -> p.keySound = on }
         val list = findViewById<LinearLayout>(R.id.soundList)
@@ -408,6 +417,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         try { refreshGuide() } catch (_: Throwable) { }
+        try { refreshLearnInfo() } catch (_: Throwable) { }
         // Dữ liệu "Created by" vừa đổi từ nơi khác (Xuất / Nhập): dựng lại bảng cho khớp thay vì giữ bản cũ.
         try {
             val p = prefs
@@ -479,5 +489,48 @@ class MainActivity : Activity() {
         })
         box.addView(TextView(this).apply { text = body; textSize = 11f; setTextIsSelectable(true) })
         setContentView(ScrollView(this).apply { addView(box) })
+    }
+
+    // ------------------------------------------------------------------ từ điển cá nhân và dữ liệu đã học
+    private fun refreshLearnInfo() {
+        val m = UserDataStore.get(this)
+        findViewById<TextView>(R.id.tvLearnInfo).text =
+            "Từ điển cá nhân: ${m.personalWords().size} từ. Đã học ${m.wordCount} từ và ${m.bigramCount} cặp từ. Dữ liệu chỉ nằm trên máy này."
+    }
+
+    /** Danh sách từ cá nhân (do bạn thêm hoặc đã gõ nhiều lần); chọn từ cần xóa. */
+    private fun showPersonalDictionary() {
+        val m = UserDataStore.get(this)
+        val words = m.personalWords().sorted()
+        if (words.isEmpty()) {
+            Toast.makeText(this, "Từ điển cá nhân đang trống. Chạm vào ô chữ trong dấu ngoặc kép trên thanh gợi ý để thêm từ.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val checked = BooleanArray(words.size)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Từ điển cá nhân (${words.size} từ)")
+            .setMultiChoiceItems(words.toTypedArray(), checked) { _, i, c -> checked[i] = c }
+            .setPositiveButton("Xóa các từ đã chọn") { _, _ ->
+                var n = 0
+                words.forEachIndexed { i, w -> if (checked[i]) { m.remove(w); n++ } }
+                UserDataStore.saveNow()
+                refreshLearnInfo()
+                Toast.makeText(this, "Đã xóa $n từ.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun confirmClearLearned() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Xóa toàn bộ dữ liệu đã học?")
+            .setMessage("Xóa từ điển cá nhân, thói quen dùng từ và danh sách từ đã hoàn tác tự sửa. Không thể khôi phục.")
+            .setPositiveButton("Xóa") { _, _ ->
+                UserDataStore.deleteAll(this)
+                refreshLearnInfo()
+                Toast.makeText(this, "Đã xóa dữ liệu đã học.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
     }
 }

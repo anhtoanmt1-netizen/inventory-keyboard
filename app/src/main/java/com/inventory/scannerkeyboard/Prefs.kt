@@ -75,6 +75,15 @@ class Prefs(context: Context) {
 
     /** Tự nhận diện Việt - Anh theo từng từ khi gõ Telex (tắt = luôn chuyển Telex như trước). */
     var autoLang: Boolean get() = getB("autoLang", true); set(v) = putB("autoLang", v)
+
+    /** Tự sửa lỗi gõ (đảo chữ, nhầm phím kề, thiếu / thừa chữ ở từ dài) khi chốt từ bằng dấu cách / dấu câu. */
+    var autoCorrect: Boolean get() = getB("autoCorrect", true); set(v) = putB("autoCorrect", v)
+
+    /** Tự thêm dấu tiếng Việt khi gõ thiếu dấu mà chỉ có một cách hiểu (hoặc ngữ cảnh áp đảo). */
+    var autoAccent: Boolean get() = getB("autoAccent", true); set(v) = putB("autoAccent", v)
+
+    /** Học từ và thói quen dùng từ của người dùng (chỉ lưu trên máy). Tắt thì ngừng học; dữ liệu cũ giữ nguyên đến khi xóa. */
+    var learnHabits: Boolean get() = getB("learnHabits", true); set(v) = putB("learnHabits", v)
     var keySoundType: Int get() = getI("keySoundType", 3); set(v) = putI("keySoundType", v)
     var keySoundVolume: Int get() = getI("keySoundVol", 30); set(v) = putI("keySoundVol", v)
 

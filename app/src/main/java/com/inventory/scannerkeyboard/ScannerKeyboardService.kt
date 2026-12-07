@@ -622,6 +622,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         hiddenAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(repeatRunnable)   // đang giữ phím Xóa mà bàn phím ẩn đi thì dừng lặp
         typingCtl.resetTelex()
+        typingCtl.flushUserData()
         toolsCtl.dismissAll()
         clipCtl.dismissViewer()
         heightCtl.dismiss()
