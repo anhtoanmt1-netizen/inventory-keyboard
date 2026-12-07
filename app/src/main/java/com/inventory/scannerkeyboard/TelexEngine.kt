@@ -29,6 +29,9 @@ class TelexEngine {
 
     fun text(): String = compose(raw.toString())
 
+    /** Chuỗi phím thô người dùng đã gõ cho từ hiện tại (chưa chuyển đổi). */
+    fun rawText(): String = raw.toString()
+
     private class Cell(var c: Char, val up: Boolean)
 
     companion object {

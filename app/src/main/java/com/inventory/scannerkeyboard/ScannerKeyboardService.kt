@@ -148,7 +148,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         clipCtl = ClipController(this, clipHost)
         heightCtl = HeightController(this, prefs, heightHost)
         toolsCtl = ToolsController(this, prefs, toolsHost)
-        typingCtl = TypingController(this, typingHost)
+        typingCtl = TypingController(this, prefs, typingHost)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
         getSharedPreferences(ThemeStore.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
         clipCtl.register()
@@ -183,6 +183,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         searchBar.visibility = View.VISIBLE
         updateSearchBar()
         heightCtl.updateBar()
+        typingCtl.syncBar()
     }
 
     private fun endSearch() {
@@ -193,6 +194,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         panelClipHost.visibility = View.VISIBLE
         clipPanel?.setQuery(searchText)
         heightCtl.updateBar()
+        typingCtl.syncBar()
     }
 
     private fun updateSearchBar() {
@@ -208,6 +210,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         typingCtl.resetTelex() // sang ô nhập khác: bỏ từ đang gõ dở
+        typingCtl.onStartInput(info)
         // Chuyển sang ứng dụng khác = đã rời ứng dụng cũ: lần hiện này vào bảng GÕ PHÍM. Cùng ứng dụng (quét liên tục) thì giữ nguyên bảng.
         val pkg = info?.packageName
         if (pkg != null) {
@@ -561,6 +564,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         if (m == 2) clipPanel?.onShown()
         updateUi()
         heightCtl.updateBar()
+        typingCtl.syncBar()
     }
 
     private fun showPicker() {
@@ -601,6 +605,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         }
         if (themeChanged) { typingCtl.build(); applyKbTheme(); applyScanTheme() }
         refreshCredit()
+        typingCtl.syncBar()
     }
 
     private val syncRunnable = Runnable { try { syncFromSettings() } catch (_: Throwable) { } }
@@ -705,6 +710,7 @@ class ScannerKeyboardService : InputMethodService(), LifecycleOwner {
         override fun touchUp(v: View) { this@ScannerKeyboardService.touchUp(v) }
         override fun keyClick() { this@ScannerKeyboardService.keyClick() }
         override fun keyHaptic() { this@ScannerKeyboardService.keyHaptic() }
+        override fun typingVisible(): Boolean = this@ScannerKeyboardService.mode == 1 && !this@ScannerKeyboardService.searchActive
     }
 
     private val heightHost = object : HeightController.Host {

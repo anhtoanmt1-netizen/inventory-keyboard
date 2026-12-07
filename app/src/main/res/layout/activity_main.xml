@@ -326,6 +326,37 @@
                 style="@style/SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="GÕ TIẾNG VIỆT VÀ GỢI Ý TỪ" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/SettingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Thanh gợi ý từ" />
+                    <TextView style="@style/SettingDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hiện 3 gợi ý phía trên bàn phím: hoàn thiện từ đang gõ và dự đoán từ tiếp theo (Việt và Anh). Dữ liệu chỉ xử lý trên máy, không lưu nội dung gõ; ô mật khẩu luôn tắt." />
+                </LinearLayout>
+                <Switch android:id="@+id/swSuggest" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/SettingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tự nhận diện Việt - Anh" />
+                    <TextView style="@style/SettingDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Gõ tiếng Anh (settings, software, design...) không bị Telex làm sai; gõ xen kẽ Việt - Anh trong một câu. Tắt để luôn chuyển Telex như bản cũ." />
+                </LinearLayout>
+                <Switch android:id="@+id/swAutoLang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:text="RUNG KHI CHẠM / GÕ PHÍM" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">

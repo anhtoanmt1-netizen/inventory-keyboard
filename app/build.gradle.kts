@@ -11,8 +11,8 @@ android {
         applicationId = "com.inventory.scannerkeyboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.11.4"
+        versionCode = 22
+        versionName = "2.12.0"
     }
     buildTypes {
         release { isMinifyEnabled = false }
@@ -37,4 +37,7 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     // Tạo mã QR để xuất giao diện / cài đặt (chỉ phần mã hóa, không kéo thêm thư viện nặng)
     implementation("com.google.zxing:core:3.5.3")
+
+    // Kiểm thử logic gõ (Telex, nhận diện Việt - Anh, gợi ý từ) trên JVM, không cần thiết bị
+    testImplementation("junit:junit:4.13.2")
 }

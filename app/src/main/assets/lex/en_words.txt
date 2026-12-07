@@ -1,0 +1,26 @@
+# English starter dictionary: most common first (order = frequency rank). Whitespace separated, '#' starts a comment line.
+the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is are was were been being had has does did am
+hello hi hey ok okay yes yeah please thanks thank sorry welcome bye goodbye world morning afternoon evening night today tomorrow yesterday
+very much more many such here where why while still own same another every each both few little long great small large old right high different next early young important public bad able
+find tell ask seem feel try leave call keep let begin help show hear play run move live believe hold bring happen write provide sit stand lose pay meet include continue set learn change lead understand watch follow stop create speak read allow add spend grow open walk win offer remember love consider appear buy wait serve die send expect build stay fall cut reach kill remain
+man woman child life hand part place case week company system program question government number night point home water room mother area money story fact month lot study book eye job word business issue side kind head house service friend father power hour game line end member law car city community name president team minute idea kid body information
+software design keyboard update application settings gaming office user experience project meeting feedback test file artificial intelligence data server network internet website app mobile phone screen button click type text language english vietnamese version release feature bug fix error report document email message chat video photo camera scan barcode code develop developer engineer manager customer product price free premium account password login logout save delete copy paste cut undo redo search filter sort list table chart graph image icon theme color font size layout style animation sound vibration haptic privacy security backup restore import export share receive download upload install uninstall close start pause resume next previous forward menu option preference config configuration default custom advanced basic simple smart fast slow easy hard
+less class pass boss press guess process access success business address progress express discuss across miss kiss mess dress glass grass mass
+best rest west must list lost cost post host most last past fast first just east test text next exist context
+mix six box tax max fix sex relax index complex annex flex mixed boxes fixes taxes
+bar bar far car star war are share care square rare compare prepare aware software hardware
+see seen seem teen green keep deep sleep sweet street meet need feed speed agree free three tree degree coffee
+too soon room food good book look took cool tool pool school moon noon afternoon choose loose
+now how low show grow know slow snow follow window yellow below allow arrow narrow tomorrow
+bus plus focus status virus bonus campus
+has his was this thus gas yes lens news boys days ways keys users apps files games tools words
+focus quick quiet quality question quarter queue
+cat dog bird fish horse cow pig chicken rabbit tiger lion bear
+red blue green yellow black white gray pink orange purple brown
+one two three four five six seven eight nine ten hundred thousand million billion
+job work office company business market sales marketing finance budget invoice payment order delivery shipping stock inventory warehouse product item quantity total
+meeting call schedule calendar event task deadline plan goal result review approve reject submit confirm cancel complete pending done ready
+android ios windows linux google facebook youtube tiktok zalo messenger instagram twitter whatsapp telegram
+what's don't can't won't isn't doesn't didn't wasn't couldn't wouldn't shouldn't i'm you're we're they're it's that's there's i'll you'll we'll i've you've we've
+how are you doing going fine good great awesome nice cool wonderful amazing perfect beautiful happy sad angry tired busy free ready sure maybe probably definitely
+working things doing making using looking thinking getting taking having being giving going coming trying testing running reading writing playing learning building updating installing typing sending checking opening

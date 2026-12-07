@@ -1,11 +1,16 @@
 package com.inventory.scannerkeyboard
 
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -14,14 +19,15 @@ import kotlin.math.abs
 
 /**
  * Bảng GÕ PHÍM: dựng các hàng phím, gõ chữ / ký hiệu, Telex tiếng Việt, Shift / CAPS, phím Xóa, Enter và phím Space
- * (vuốt ngang để dịch con trỏ).
+ * (vuốt ngang để dịch con trỏ), cùng nhận diện Việt - Anh theo từng từ và thanh gợi ý từ.
  *
- * Được tách nguyên văn từ ScannerKeyboardService. Bộ dựng phím ([TypePanelBuilder]) và Telex ([TelexEngine]) vẫn là
- * các lớp riêng; controller chỉ nối chúng với ô đang nhập. Hiệu ứng chạm, âm thanh, rung, chiều cao và việc nhập
- * từ khóa tìm kiếm Clipboard vẫn do service đảm nhiệm và được gọi lại qua [Host].
+ * Từ đang soạn do [CompositionManager] quản lý (chuỗi phím thô tách riêng khỏi chữ hiển thị); [LanguageDetector] quyết định
+ * chuyển Telex hay giữ nguyên tiếng Anh; [SuggestionEngine] đưa gợi ý lên [SuggestionBar]. Hiệu ứng chạm, âm thanh, rung,
+ * chiều cao và việc nhập từ khóa tìm kiếm Clipboard vẫn do service đảm nhiệm và được gọi lại qua [Host].
  */
 class TypingController(
     private val svc: InputMethodService,
+    private val prefs: Prefs,
     private val host: Host
 ) {
     /** Trạng thái và thao tác của service mà controller cần. */
@@ -46,6 +52,8 @@ class TypingController(
         fun touchUp(v: View)
         fun keyClick()
         fun keyHaptic()
+        /** Bảng Gõ phím đang hiện (không phải đang nhập từ khóa tìm kiếm Clipboard). */
+        fun typingVisible(): Boolean
     }
 
     private var layer = 0       // 0 chữ, 1 ký hiệu, 2 ký hiệu phụ
@@ -57,24 +65,58 @@ class TypingController(
     /** Các phím đang có trên bảng gõ, để áp font / màu chữ và hiệu ứng chạm. */
     val keyViews = ArrayList<View>()
 
-    // --- Gõ tiếng Việt (Telex) ---
-    private val telex = TelexEngine()
+    // --- Gõ tiếng Việt (Telex), nhận diện Việt - Anh và gợi ý từ ---
     private var vn = true                 // mặc định tiếng Việt mỗi khi bàn phím được tạo
     private var lastComposeAt = 0L
+    @Volatile private var lexicon: Lexicon? = null
+    private val detector = LanguageDetector { lexicon }
+    private val engine = SuggestionEngine(detector) { lexicon }
+    private val tracker = ContextTracker(detector)
+    private val comp = CompositionManager(detector)
+    private var bar: SuggestionBar? = null
+    private var arranged: List<Suggestion?> = listOf(null, null, null)
+    private var passwordField = false      // ô mật khẩu: không soạn Telex, không gợi ý, không lưu gì
+    private var noSuggestions = false      // ô nhập yêu cầu không gợi ý
+    private val handler = Handler(Looper.getMainLooper())
+    private val delayedRefresh = Runnable { refreshSuggestions() }
+
+    init {
+        LexiconLoader.loadAsync(svc.assets) { lex ->
+            lexicon = lex
+            handler.post { refreshSuggestions() }
+        }
+    }
 
     private fun dp(v: Int) = (v * svc.resources.displayMetrics.density).toInt()
 
     /** Sang ô nhập khác hoặc bàn phím ẩn: bỏ từ đang gõ dở. */
-    fun resetTelex() { telex.reset() }
+    fun resetTelex() { comp.reset() }
+
+    /** Bắt đầu một ô nhập mới: nhận biết ô mật khẩu và quên ngữ cảnh cũ. */
+    fun onStartInput(info: EditorInfo?) {
+        val t = info?.inputType ?: 0
+        val cls = t and InputType.TYPE_MASK_CLASS
+        val variation = t and InputType.TYPE_MASK_VARIATION
+        passwordField = (cls == InputType.TYPE_CLASS_TEXT &&
+            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        noSuggestions = cls == InputType.TYPE_CLASS_TEXT && (t and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        comp.reset()
+        tracker.reset()
+        syncBar()
+    }
 
     /** Người dùng chạm sang chỗ khác trong ô nhập → kết thúc từ đang gõ dở. */
     fun onSelectionChanged(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
-        if (!telex.isEmpty && SystemClock.elapsedRealtime() - lastComposeAt > 150 &&
+        if (!comp.isEmpty && SystemClock.elapsedRealtime() - lastComposeAt > 150 &&
             (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         ) {
-            telex.reset()
+            comp.reset()
             host.inputConnection()?.finishComposingText()
         }
+        if (comp.isEmpty) { tracker.markStale(); scheduleRefresh() }
     }
 
     /** Nền phía sau các phím + font / màu chữ của bảng Bàn phím. */
@@ -84,6 +126,7 @@ class TypingController(
         for (k in keyViews) if (k is TextView) {
             if (k === spaceView) SpaceRender.styleLabel(k, styleKb, spaceStyle, vn) else ThemeRender.styleText(k, styleKb)
         }
+        bar?.style(styleKb)
     }
 
     /** Thao tác thật của từng loại phím trên bảng Gõ phím (bản xem trước không có phần này). */
@@ -95,7 +138,11 @@ class TypingController(
         override fun onSymbol(v: View, s: String) { v.setOnClickListener { type(s) }; host.pressEffect(v, true) }
         override fun onEnter(v: View) {
             v.setOnClickListener {
-                if (host.searching()) host.endSearch() else { finishComposing(); host.sendKey(KeyEvent.KEYCODE_ENTER) }
+                if (host.searching()) host.endSearch() else {
+                    finishComposing()
+                    host.sendKey(KeyEvent.KEYCODE_ENTER)
+                    tracker.markStale(); scheduleRefresh()
+                }
             }
             host.pressEffect(v, true)
         }
@@ -105,6 +152,7 @@ class TypingController(
 
     /** Dựng (hoặc dựng lại) các hàng phím theo bảng, ngôn ngữ và Shift hiện tại. */
     fun build() {
+        ensureBar()
         val b = TypePanelBuilder(svc, host.styleKb(), host.spaceStyle(), host.rowHeightPx(), vn, layer, shift, keyBinder)
         b.build(host.panelType())
         keyViews.clear(); keyViews.addAll(b.keyViews)
@@ -118,15 +166,22 @@ class TypingController(
 
     private fun typeChar(c: Char, letter: Boolean) {
         val ch = if (letter && shift > 0) c.uppercaseChar() else c
-        if (vn && letter && !host.searching()) telexKey(ch) else type(ch.toString())
+        if (vn && letter && !host.searching() && !passwordField) telexKey(ch) else type(ch.toString())
         if (letter && shift == 1) { shift = 0; refreshShift() }
     }
 
     private fun telexKey(ch: Char) {
         val ic = host.inputConnection() ?: return
-        telex.push(ch)
-        ic.setComposingText(telex.text(), 1)
+        if (comp.isEmpty) {
+            // Bắt đầu một từ mới: lấy ngữ cảnh câu (đọc ô nhập một lần mỗi từ, và chỉ khi vị trí con trỏ đã thay đổi)
+            if (tracker.stale) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
+            comp.ctx = tracker.current()
+            comp.auto = prefs.autoLang
+        }
+        val d = comp.push(ch)
+        ic.setComposingText(d.display, 1)
         lastComposeAt = SystemClock.elapsedRealtime()
+        refreshSuggestions()
     }
 
     /** Chèn văn bản thường (kết thúc từ Telex đang gõ dở trước). */
@@ -134,26 +189,104 @@ class TypingController(
         if (host.searching()) { host.searchAppend(s); return }
         finishComposing()
         host.inputConnection()?.commitText(s, 1)
+        tracker.append(s)
+        // Chữ cái gõ trực tiếp (chế độ tiếng Anh) không cần tính gợi ý từng ký tự; dấu cách và dấu câu thì dự đoán từ kế tiếp
+        if (s.isNotEmpty() && !s[0].isLetterOrDigit()) refreshSuggestions() else showSuggestions(emptyList())
     }
 
     /** Chốt từ đang gõ dở (giữ nguyên chữ đã hiện). */
     fun finishComposing() {
-        if (!telex.isEmpty) {
-            telex.reset()
+        if (!comp.isEmpty) {
+            val word = comp.decision.display
+            comp.reset()
             host.inputConnection()?.finishComposingText()
+            tracker.append(word)
         }
     }
 
     /** Xóa: nếu đang gõ dở một từ Telex thì bỏ phím cuối của từ đó, ngược lại xóa ký tự như bình thường. */
     fun handleDelete() {
         if (host.searching()) { host.searchBackspace(); return }
-        if (!telex.isEmpty) {
-            telex.backspace()
-            host.inputConnection()?.setComposingText(if (telex.isEmpty) "" else telex.text(), 1)
+        if (!comp.isEmpty) {
+            comp.backspace()
+            host.inputConnection()?.setComposingText(comp.decision.display, 1)
             lastComposeAt = SystemClock.elapsedRealtime()
+            refreshSuggestions()
         } else {
             host.sendKey(KeyEvent.KEYCODE_DEL)
+            tracker.markStale()
+            scheduleRefresh()
         }
+    }
+
+    // =====================================================================
+    //  THANH GỢI Ý
+    // =====================================================================
+    /** Tạo thanh gợi ý (nếu chưa có hoặc khung nhìn bàn phím đã được tạo lại) ngay phía trên bảng Gõ phím. */
+    private fun ensureBar() {
+        val panel = host.panelType()
+        val parent = panel.parent as? ViewGroup ?: return
+        val cur = bar
+        if (cur != null && cur.view.parent === parent) return
+        if (cur != null) (cur.view.parent as? ViewGroup)?.removeView(cur.view)
+        val nb = SuggestionBar(svc) { pickSuggestion(it) }
+        parent.addView(
+            nb.view, parent.indexOfChild(panel),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
+        )
+        bar = nb
+        syncBar()
+    }
+
+    private fun suggestionsOn(): Boolean =
+        prefs.suggestEnabled && !passwordField && !noSuggestions && host.typingVisible()
+
+    /** Ẩn / hiện thanh gợi ý theo bảng đang dùng và cài đặt; gọi khi đổi bảng, vào / thoát tìm kiếm, đổi cài đặt. */
+    fun syncBar() {
+        val b = bar ?: return
+        val on = suggestionsOn()
+        b.setVisible(on)
+        if (on) refreshSuggestions() else b.show(emptyList())
+    }
+
+    private fun scheduleRefresh() {
+        handler.removeCallbacks(delayedRefresh)
+        handler.postDelayed(delayedRefresh, 120L)
+    }
+
+    private fun showSuggestions(list: List<Suggestion>) {
+        arranged = SuggestionEngine.arrange(list)
+        bar?.show(arranged.map { it?.text ?: "" })
+    }
+
+    /** Tính lại gợi ý: đang soạn từ thì hoàn thiện từ / biến thể dấu, đang ở ranh giới giữa hai từ thì dự đoán từ kế tiếp. */
+    private fun refreshSuggestions() {
+        if (bar == null) return
+        if (!suggestionsOn() || lexicon == null) { showSuggestions(emptyList()); return }
+        if (!comp.isEmpty) {
+            showSuggestions(engine.forComposing(comp.raw, comp.decision, comp.ctx))
+            return
+        }
+        val ic = host.inputConnection()
+        if (tracker.stale && ic != null) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
+        showSuggestions(if (tracker.atWordBoundary()) engine.forNext(tracker.current()) else emptyList())
+    }
+
+    /**
+     * Chọn một gợi ý: thay chữ đang soạn (hoặc chèn tại con trỏ) bằng từ được chọn rồi thêm một dấu cách,
+     * trừ khi ký tự ngay sau con trỏ đã là khoảng trắng / dấu câu (con trỏ giữa câu) để không nhân đôi khoảng trắng.
+     */
+    private fun pickSuggestion(slot: Int) {
+        val s = arranged.getOrNull(slot) ?: return
+        val ic = host.inputConnection() ?: return
+        val after = ic.getTextAfterCursor(1, 0)?.toString().orEmpty()
+        val addSpace = after.isEmpty() || !(after[0].isWhitespace() || ".,;:!?)".indexOf(after[0]) >= 0)
+        val text = s.text + if (addSpace) " " else ""
+        ic.commitText(text, 1)            // thay thế vùng đang soạn nếu có
+        comp.reset()
+        tracker.append(text)
+        host.keyHaptic()
+        refreshSuggestions()
     }
 
     private fun toggleShift() {

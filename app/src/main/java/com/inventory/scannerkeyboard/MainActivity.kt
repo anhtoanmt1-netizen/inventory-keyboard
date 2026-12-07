@@ -129,6 +129,10 @@ class MainActivity : Activity() {
 
     /** Mục "Âm thanh gõ phím": bật/tắt, 8 kiểu có nghe thử, thanh âm lượng. Lưu ngay khi thay đổi. */
     private fun setupSound(p: Prefs) {
+        sw(R.id.swSuggest).isChecked = p.suggestEnabled
+        sw(R.id.swSuggest).setOnCheckedChangeListener { _, on -> p.suggestEnabled = on }
+        sw(R.id.swAutoLang).isChecked = p.autoLang
+        sw(R.id.swAutoLang).setOnCheckedChangeListener { _, on -> p.autoLang = on }
         sw(R.id.swKeySound).isChecked = p.keySound
         sw(R.id.swKeySound).setOnCheckedChangeListener { _, on -> p.keySound = on }
         val list = findViewById<LinearLayout>(R.id.soundList)

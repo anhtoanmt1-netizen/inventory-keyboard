@@ -28,6 +28,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Run unit tests (Telex, nhận diện Việt - Anh, gợi ý từ)
+        run: gradle testDebugUnitTest --no-daemon
+        continue-on-error: true   # test lỗi vẫn build APK; xem báo cáo ở artifact unit-test-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4

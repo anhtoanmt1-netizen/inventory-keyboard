@@ -69,6 +69,12 @@ class Prefs(context: Context) {
 
     /** Âm thanh khi gõ phím. */
     var keySound: Boolean get() = getB("keySound", true); set(v) = putB("keySound", v)
+
+    /** Thanh gợi ý từ phía trên bảng Gõ phím (hoàn thiện từ, dự đoán từ tiếp theo). */
+    var suggestEnabled: Boolean get() = getB("suggestEnabled", true); set(v) = putB("suggestEnabled", v)
+
+    /** Tự nhận diện Việt - Anh theo từng từ khi gõ Telex (tắt = luôn chuyển Telex như trước). */
+    var autoLang: Boolean get() = getB("autoLang", true); set(v) = putB("autoLang", v)
     var keySoundType: Int get() = getI("keySoundType", 3); set(v) = putI("keySoundType", v)
     var keySoundVolume: Int get() = getI("keySoundVol", 30); set(v) = putI("keySoundVol", v)
 

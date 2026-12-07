@@ -1,0 +1,186 @@
+# Từ đi liền nhau (cả Việt, Anh và chéo ngôn ngữ). Định dạng: "từ trước: từ sau 1, từ sau 2, ..." (từ sau xếp từ khả năng cao nhất).
+# Khóa có thể là một từ hoặc hai từ ("tôi đang"). <s> = đầu câu. Không phân biệt hoa thường.
+<s>: tôi, bạn, hôm, xin, cảm, chúc, anh, chị, em, chào, có, không, i, the, hello, thank, how, what
+tôi: đang, muốn, có, là, sẽ, đã, cần, không, rất, biết, thấy, nghĩ
+tôi đang: học, làm, đi, ở, chờ, nghĩ, tìm, xem
+tôi muốn: update, làm, đi, xem, mua, hỏi, biết, tìm
+tôi có: một, thể, meeting, project, nhiều, việc
+tôi sẽ: gửi, làm, kiểm, cập, liên, báo
+tôi cần: giúp, một, thêm, biết, kiểm
+đang: học, làm, đi, ở, chờ, nghĩ, tìm, xem, chạy
+đang học: English, bài, tập, lập, ở, tiếng
+đang làm: việc, project, báo, bài, gì, dự
+đang làm việc: ở, với, tại, cho, rất
+đang làm project: mới, này, của, về, cho
+làm: việc, gì, được, sao, thế, project, báo, bài, ơn, quen
+việc: làm, gì, này, của, học, kiểm, gửi
+hôm: nay, qua, sau
+hôm nay: tôi, trời, chúng, bạn, có, là, mình, meeting
+hôm qua: tôi, mình, bạn, có, trời
+xin: chào, lỗi, cảm, chúc, phép, hỏi, vui
+xin chào: bạn, mọi, anh, chị, em, các, thầy, cô
+chào: bạn, mọi, anh, chị, em, buổi, các, thầy, cô
+cảm: ơn, thấy, giác, xúc
+cảm ơn: bạn, rất, nhiều, anh, chị, em, mọi, vì
+cảm ơn bạn: rất, nhiều, đã, vì, nhé
+rất: nhiều, tốt, vui, hay, đẹp, cảm, cần, tiếc, mong, khó
+rất vui: được, mừng, lòng
+bạn: có, đã, đang, muốn, cần, ơi, nhé, biết, thấy
+bạn có: thể, muốn, biết, khỏe, rảnh, thấy, cần
+bạn có thể: giúp, gửi, kiểm, cho, làm, nói, xem
+bạn kiểm: tra, soát
+kiểm: tra, soát, định
+tra: lại, cứu, xem
+bạn gửi: feedback, file, cho, lại, tin, mã
+gửi: cho, lại, feedback, file, tin, mã, báo, email
+giúp: tôi, mình, bạn, đỡ, ích, em, anh, chị
+giúp tôi: nhé, với, kiểm, gửi, làm, một
+chúc: mừng, bạn, anh, chị, em, mọi, ngủ, may, thành
+chúc mừng: bạn, năm, sinh, anh, chị, em
+mọi: người, thứ, việc, lúc, nơi, khi, ngày
+người: ta, dùng, khác, ấy, bạn, Việt, lớn
+này: là, có, không, được, rất, để, tôi, nhé
+của: tôi, bạn, mình, anh, chị, em, chúng, họ, bạn
+mình: đang, muốn, có, là, cần, sẽ, đã, không, ơi
+mới: nhất, này, của, nhé, rồi, hơn
+ứng: dụng, phó, xử
+ứng dụng: mới, này, của, nhé, để, cho, phần
+phần: mềm, mới, còn, lớn, nào, này, cứng
+phần mềm: mới, này, của, mới, quản, nhé
+update: ứng, phần, version, app, application, software, mới, lại, nhé
+application: mới, này, của, để, cho, settings, design
+software: mới, này, update, của, development, engineer
+sản: phẩm, xuất, lượng
+sản phẩm: này, mới, của, rất, có, tốt, nào
+sau: khi, đó, này, cùng, đây, nhé, nữa
+sau khi: test, xong, tôi, đã, bạn, hoàn, nhận, gửi
+tốt: nhất, lắm, hơn, rồi, quá, nhé
+muốn: update, làm, đi, xem, mua, hỏi, biết, tìm, nói, nhận
+hãy: mở, thử, kiểm, nhớ, gửi, chờ, xem, cho
+mở: Settings, file, ứng, ra, lại, cửa, màn
+mở settings: để, của, và, trong, rồi
+để: thay, tôi, làm, bạn, chỉnh, kiểm, xem, gửi, lại
+thay: đổi, thế, vì, mặt
+thay đổi: keyboard, giao, cài, màu, theme, nội, ngôn
+đổi: màu, giao, cài, ngôn, tên, mật
+file: design, báo, mới, này, của, gửi, đính, excel
+design: mới, này, của, đẹp, giúp, file, system
+project: mới, này, của, về, cho, management, manager, plan
+meeting: với, hôm, lúc, ngày, vào, tuần, này, online
+team: của, mình, tôi, chúng, với, đang, leader, lead
+test: lại, xong, thử, thành, kết, ứng, phần
+feedback: của, từ, cho, về, lại, nhé, tốt
+keyboard: mới, này, của, settings, layout, design
+settings: của, để, cho, và, keyboard, app
+user: experience, interface, của, mới, này, name, account
+experience: rất, tốt, của, mới, này, design
+học: sinh, tập, bài, hành, tiếng, lập, ở, cách
+học tiếng: Anh, Việt, nhé, mỗi, hàng
+học lập: trình
+lập: trình, kế, tức, tức, tài, nhóm
+trình: bày, độ, duyệt, tự
+tiếng: Anh, Việt, nói, ồn, động, chuông
+việt: nam, ngữ, hóa, kiều
+nam: giới, bộ, tính
+anh: ơi, có, đang, muốn, cần, là, nhé, em, chị
+chị: ơi, có, đang, muốn, cần, là, nhé, em, anh
+em: ơi, có, đang, muốn, cần, là, nhé, anh, chị
+có: thể, không, phải, một, nhiều, việc, lẽ, lỗi, meeting
+có thể: giúp, gửi, kiểm, làm, nói, xem, cho, dùng, sử
+không: phải, có, thể, biết, được, cần, muốn, sao, gì, nhé
+được: không, rồi, nhé, rất, nhiều, gửi, phép, tạo, sử
+đã: gửi, làm, được, có, xong, biết, nhận, thấy, đi
+sẽ: gửi, làm, được, có, giúp, liên, báo, kiểm
+là: một, người, gì, cái, của, để, việc, vì, bạn
+và: tôi, bạn, các, cả, những, mình, anh, chị, em
+với: bạn, tôi, team, mình, anh, chị, em, nhau, những
+cho: tôi, bạn, mình, phép, biết, nhau, anh, chị, em, các
+từ: khi, đó, nay, đây, ngày, điển, khóa, lúc
+đến: khi, nay, đây, nơi, lúc, đó, rồi, với
+trong: khi, lúc, đó, này, ngày, các, một, vòng, thời
+như: thế, vậy, một, bạn, tôi, mọi, nhau, mong
+những: gì, người, ngày, thứ, việc, điều, lúc, gì
+nhiều: hơn, lắm, người, thứ, nhất, việc, khi
+mấy: giờ, ngày, tuổi, lần, người, cái
+bao: nhiêu, giờ, lâu, gồm, gồm
+bao nhiêu: tiền, người, lâu, giờ, tuổi, cái
+tại: sao, đây, đó, nhà, chỗ, vì, nơi
+nhà: tôi, bạn, mình, cửa, hàng, máy, ăn, trường
+thôi: nhé, rồi, mà, nào, được, vậy, đi
+nhé: bạn, anh, chị, em, mình, cảm, mọi, tôi
+nhỉ: bạn, anh, chị, em, mình, hôm, thế
+i: am, have, want, need, think, will, would, can, like, love, was, don't
+i am: going, happy, working, here, not, sorry, ready, learning
+am: going, happy, working, here, not, sorry, ready, learning
+i want: to, you, a, the, this, it, some
+i have: a, to, been, no, the, an, some
+i need: to, a, the, your, help, some, more
+i think: that, so, it, we, you, I, this
+i will: be, send, check, do, go, try, have
+i would: like, be, love, say, rather, have
+i love: you, it, this, the, to, my
+i'm: going, not, sorry, happy, working, a, here, ready
+we: are, have, can, will, need, should, want, were
+we are: going, here, not, ready, working, a, the
+you: are, can, have, will, need, should, want, may, very, so, for
+you are: welcome, a, the, not, going, right, my
+you can: use, find, see, do, get, try, check, also
+you have: to, a, been, the, an, no, any
+how: are, to, do, can, many, much, about, is, was
+how are: you, things, we, they, the
+how are you: doing, today, feeling, going
+how to: use, make, get, do, create, change, set
+how do: you, i, we, they, it, the
+how much: is, does, do, are, it, for
+what: is, are, do, does, the, a, you, time, about
+what is: the, a, your, this, that, it, going
+what are: you, the, we, they, your, these
+what do: you, we, they, i, the, it
+thank: you, god, goodness, u
+thank you: very, so, for, all, again, sir, too
+thank you very: much, kindly, so
+good: morning, afternoon, evening, night, luck, job, idea, day, bye, news
+good morning: everyone, sir, team, all, to, and
+hello: world, everyone, there, team, all, sir, guys
+hello world: program, this, from
+hi: there, everyone, team, all, guys, again
+the: best, first, same, most, new, other, following, next, only
+this: is, will, was, can, has, the, one, week, time
+this is: a, the, my, our, not, what, how, an
+that: is, was, the, will, we, you, it, i, are
+it: is, was, will, can, has, the, would, seems
+it is: a, the, not, very, so, an, important, possible
+is: a, the, not, an, there, it, this, that, very, going
+are: you, the, we, they, there, not, going, a
+can: you, i, we, be, not, help, see, use, do
+can you: please, help, send, check, see, tell, give, do
+please: check, send, let, find, see, review, confirm, note, help
+please check: the, this, your, it, and, out, if
+please send: me, us, the, your, it, a
+let: me, us, you, it, them, the, know, go
+let me: know, check, see, try, think, send, help
+can't: wait, find, see, believe, say, get
+don't: forget, know, worry, have, want, think, need
+for: the, a, your, you, me, example, more, all, this
+of: the, a, this, your, our, course, all, my, these
+to: the, be, a, you, do, make, get, see, use, have
+in: the, a, this, your, order, case, my, our, addition
+on: the, a, my, your, this, time, our, monday
+with: the, a, you, your, me, my, our, this, all
+at: the, a, least, all, home, work, this, my
+by: the, a, using, default, your, this, adding
+update: your, the, to, this, available, now, notes, software
+software: update, development, engineer, design, version, settings
+new: version, feature, update, project, user, application, design, one
+my: name, account, phone, project, team, work, friend, own
+your: account, name, phone, team, project, feedback, settings, own
+our: team, project, product, application, company, customers
+meeting: with, at, on, today, tomorrow, room, notes, online, schedule
+project: manager, management, plan, update, team, deadline, files
+user: experience, interface, account, name, settings, feedback, guide
+open: the, a, settings, file, this, your, source, app
+send: me, us, the, a, your, it, feedback, message
+check: the, this, your, it, out, if, again, in
+good luck: with, to, on, in, everyone
+see: you, the, below, also, more, if, what, how
+see you: later, soon, tomorrow, there, then, next
