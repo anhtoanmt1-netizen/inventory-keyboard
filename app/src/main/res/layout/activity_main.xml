@@ -362,6 +362,14 @@
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/SettingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tự sửa dấu thanh theo ngữ cảnh" />
+                    <TextView style="@style/SettingDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Khi từ vừa gõ là từ hợp lệ nhưng dấu thanh rất không hợp ngữ cảnh (trời tồi → trời tối), tự sửa khi bạn gõ dấu cách. Mặc định tắt vì từ đó vẫn là từ đúng; dù tắt, thanh gợi ý vẫn hiện ô ↩ để bạn chạm sửa lại. Bấm Xóa lùi ngay sau khi sửa để khôi phục." />
+                </LinearLayout>
+                <Switch android:id="@+id/swAutoTone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                     <TextView style="@style/SettingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Học thói quen gõ" />
                     <TextView style="@style/SettingDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ghi nhớ trên máy từ bạn hay dùng và cặp từ hay đi liền nhau để gợi ý sát hơn. Chỉ lưu số lần dùng từng từ, không lưu văn bản; không học trong ô mật khẩu, email, đường dẫn, ô số hoặc ô yêu cầu không cá nhân hóa (như tab ẩn danh)." />
                 </LinearLayout>

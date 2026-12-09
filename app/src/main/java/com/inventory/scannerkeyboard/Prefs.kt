@@ -82,6 +82,9 @@ class Prefs(context: Context) {
     /** Tự thêm dấu tiếng Việt khi gõ thiếu dấu mà chỉ có một cách hiểu (hoặc ngữ cảnh áp đảo). */
     var autoAccent: Boolean get() = getB("autoAccent", true); set(v) = putB("autoAccent", v)
 
+    /** Tự sửa dấu thanh theo ngữ cảnh khi bằng chứng rất mạnh (tối / tồi). Mặc định TẮT; luôn có gợi ý sửa lại ở thanh gợi ý. */
+    var autoTone: Boolean get() = getB("autoTone", false); set(v) = putB("autoTone", v)
+
     /** Học từ và thói quen dùng từ của người dùng (chỉ lưu trên máy). Tắt thì ngừng học; dữ liệu cũ giữ nguyên đến khi xóa. */
     var learnHabits: Boolean get() = getB("learnHabits", true); set(v) = putB("learnHabits", v)
     var keySoundType: Int get() = getI("keySoundType", 3); set(v) = putI("keySoundType", v)

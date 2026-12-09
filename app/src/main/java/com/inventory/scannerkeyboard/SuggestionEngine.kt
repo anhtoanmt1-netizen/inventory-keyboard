@@ -14,7 +14,9 @@ enum class SugKind {
     /** Sửa lỗi chính tả (Mức 2): chỉ gợi ý, người dùng chọn. */
     SPELL,
     /** Giữ nguyên chữ đã gõ; chạm vào thì thêm từ đó vào từ điển cá nhân. */
-    LITERAL
+    LITERAL,
+    /** Sửa lại từ vừa gõ (đã có dấu cách sau) vì dấu thanh có vẻ không hợp ngữ cảnh; chạm vào thì thay từ đó. */
+    RETRO
 }
 
 /** [text] là chữ sẽ được chèn; [label] là chữ hiển thị trên thanh gợi ý (khác [text] với ô "giữ nguyên"). */
@@ -63,7 +65,7 @@ class SuggestionEngine(
     }
 
     /** Gợi ý khi đang soạn một từ: hoàn thiện, biến thể dấu, cách hiểu còn lại và gợi ý chính tả. */
-    fun forComposing(raw: String, dec: Decision, ctx: TextCtx, limit: Int = 3): List<Suggestion> {
+    fun forComposing(raw: String, dec: Decision, ctx: TextCtx, limit: Int = 3, allowVi: Boolean = true): List<Suggestion> {
         val lex = lexicon() ?: return emptyList()
         val w = weights
         val u = user()
@@ -82,7 +84,7 @@ class SuggestionEngine(
             if (old == null || old.score < sc) pool[word] = Suggestion(word, kind, lang, sc)
         }
 
-        if (fd.isNotEmpty()) {
+        if (allowVi && fd.isNotEmpty()) {
             for (i in lex.vi.indices) {
                 val word = lex.vi[i]
                 val fw = lex.viFolded[i]
@@ -131,9 +133,22 @@ class SuggestionEngine(
             pool.values.none { it.kind == SugKind.COMPLETION || it.kind == SugKind.EXACT || it.kind == SugKind.VARIANT } &&
             !ac.isKnown(rl) && !ac.isKnown(dl)
         ) {
-            val cands = ac.spellCandidates(rl, ctx, 2)
-            if (cands.isNotEmpty()) {
-                for (c in cands) pool[c.word] = Suggestion(c.word, SugKind.SPELL, Lang.EN, 100f + c.score)
+            val cands = ArrayList<SpellCandidate>()
+            if (allowVi) {
+                // Chuỗi Telex không thể là âm tiết Việt nhưng có dấu hiệu đang gõ tiếng Việt: gợi ý từ tiếng Việt gần nhất
+                val cv = TelexEngine.compose(raw).lowercase()
+                if ((cv != rl || ctx.prevLang == Lang.VI) && !VnSyllable.isValid(cv, strict = true)) {
+                    for (c in ac.viCandidates(raw, ctx, 2)) if (lex.freqVi(c.word) >= 0.2f) cands.add(c)
+                }
+            }
+            cands.addAll(ac.spellCandidates(rl, ctx, 2))
+            cands.sortByDescending { it.score }
+            val top2 = cands.distinctBy { it.word }.take(2)
+            if (top2.isNotEmpty()) {
+                for (c in top2) {
+                    val lang = if (lex.isVi(c.word) && !lex.isEn(c.word)) Lang.VI else Lang.EN
+                    pool[c.word] = Suggestion(c.word, SugKind.SPELL, lang, 100f + c.score)
+                }
                 pool["\u0000$disp"] = Suggestion(disp, SugKind.LITERAL, Lang.UNKNOWN, 1000f, "\u201C$disp\u201D")
             }
         }
@@ -145,15 +160,17 @@ class SuggestionEngine(
     }
 
     /** Dự đoán từ tiếp theo (sau dấu cách hoặc ở đầu câu). */
-    fun forNext(ctx: TextCtx, limit: Int = 3): List<Suggestion> {
+    fun forNext(ctx: TextCtx, limit: Int = 3, allowVi: Boolean = true): List<Suggestion> {
         val lex = lexicon() ?: return emptyList()
         val w = weights
         val u = user()
         val pool = LinkedHashMap<String, Float>()
+        fun okWord(word: String) = allowVi || detector.classify(word) != Lang.VI    // chế độ tiếng Anh: bỏ từ tiếng Việt
         for ((k, wt) in lex.contextKeys(ctx)) {
             val lst = lex.nextWords(k) ?: continue
             for (i in lst.indices) {
                 val word = lst[i]
+                if (!okWord(word)) continue
                 val sc = wt * maxOf(0.1f, 1f - 0.15f * i) + 0.2f * maxOf(lex.freqVi(word), lex.freqEn(word))
                 val old = pool[word]
                 if (old == null || old < sc) pool[word] = sc
@@ -162,14 +179,14 @@ class SuggestionEngine(
         if (u != null) {
             // Thói quen của người dùng: lấy khóa mạnh nhất (không cộng dồn hai khóa), tăng dần theo số lần dùng
             val best = HashMap<String, Float>()
-            for (k in userKeys(ctx)) for ((word, n) in u.nextFor(k, 8)) best[word] = maxOf(best[word] ?: 0f, UserModel.norm(n))
+            for (k in userKeys(ctx)) for ((word, n) in u.nextFor(k, 8)) if (okWord(word)) best[word] = maxOf(best[word] ?: 0f, UserModel.norm(n))
             for ((word, v) in best) {
                 val base = pool[word] ?: (0.2f * maxOf(lex.freqVi(word), lex.freqEn(word)))
                 pool[word] = base + w.userCtx * v
             }
         }
         if (pool.size < limit) {
-            val fb = if (ctx.prevLang == Lang.EN) lex.en else lex.vi
+            val fb = if (ctx.prevLang == Lang.EN || !allowVi) lex.en else lex.vi
             for (i in 0 until minOf(12, fb.size)) {
                 if (!pool.containsKey(fb[i])) pool[fb[i]] = 0.05f - 0.001f * i
             }
@@ -177,6 +194,16 @@ class SuggestionEngine(
         return pool.entries.sortedByDescending { it.value }.take(limit).map {
             Suggestion(applyCase(if (ctx.start) "A" else "a", it.key), SugKind.NEXT_WORD, detector.classify(it.key), it.value)
         }
+    }
+
+    /**
+     * Gợi ý sửa lại từ vừa gõ [word] (đã có dấu cách sau) nếu dấu thanh có vẻ không hợp ngữ cảnh [before] (ngữ cảnh đứng trước từ đó).
+     * Chỉ là gợi ý (Mức 2): hiện ở ô bên trái, không đổi gì cho đến khi người dùng chạm.
+     */
+    fun retro(before: TextCtx, word: String, strong: Boolean = false): Suggestion? {
+        val ac = autoCorrect ?: return null
+        val alt = ac.toneAlternative(word, before, strong) ?: return null
+        return Suggestion(alt, SugKind.RETRO, Lang.VI, 500f, "\u21A9 $alt")
     }
 
     companion object {
@@ -190,10 +217,10 @@ class SuggestionEngine(
 
         /**
          * Bố trí 3 ô: [hạng 2, hạng 1 (giữa, khả năng cao nhất), hạng 3]; thiếu thì để trống.
-         * Khi có ô "giữ nguyên chữ đã gõ" (LITERAL) thì ô đó nằm bên trái, hai gợi ý sửa lỗi tốt nhất ở giữa và bên phải.
+         * Khi có ô "giữ nguyên chữ đã gõ" (LITERAL) hoặc ô "sửa lại từ vừa gõ" (RETRO) thì ô đó nằm bên trái, hai gợi ý còn lại ở giữa và bên phải.
          */
         fun arrange(list: List<Suggestion>): List<Suggestion?> =
-            if (list.isNotEmpty() && list[0].kind == SugKind.LITERAL) listOf(list.getOrNull(0), list.getOrNull(1), list.getOrNull(2))
+            if (list.isNotEmpty() && (list[0].kind == SugKind.LITERAL || list[0].kind == SugKind.RETRO)) listOf(list.getOrNull(0), list.getOrNull(1), list.getOrNull(2))
             else listOf(list.getOrNull(1), list.getOrNull(0), list.getOrNull(2))
     }
 }

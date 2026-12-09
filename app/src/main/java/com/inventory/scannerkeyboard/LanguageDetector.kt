@@ -69,6 +69,8 @@ class LanguageDetector(private val lexicon: () -> Lexicon?) {
             return Decision(raw, if (lex != null && lex.isEn(rl)) classify(rl) else Lang.UNKNOWN, false)
         }
         if (lex == null || !lex.isEn(rl)) return Decision(comp, Lang.VI, true)
+        // Cách hiểu Telex không phải âm tiết tiếng Việt hoàn chỉnh mà chuỗi gõ là từ tiếng Anh đã biết (wrong → "ửong"): giữ tiếng Anh
+        if (!VnSyllable.isValid(cl, strict = true)) return Decision(raw, Lang.EN, false)
         val vs = lex.freqVi(cl) + (if (ctx.prevLang == Lang.VI) CTX_BONUS else 0f) -
             (if (distantDouble(rl, cl)) NONADJ_PENALTY else 0f)
         val es = lex.freqEn(rl) + (if (ctx.prevLang == Lang.EN) CTX_BONUS else 0f)

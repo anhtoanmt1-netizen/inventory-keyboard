@@ -86,6 +86,30 @@ object VnSyllable {
         return true
     }
 
+    /** Mã dấu thanh của âm tiết: 0 ngang, 1 sắc, 2 huyền, 3 hỏi, 4 ngã, 5 nặng. */
+    fun toneOf(s: String): Int {
+        for (ch in s.lowercase()) {
+            val v = VOW[ch]
+            if (v != null && v.second != 0) return v.second
+        }
+        return 0
+    }
+
+    private fun codaOf(s: String): String {
+        val l = s.lowercase()
+        var i = l.length
+        while (i > 0 && VOW[l[i - 1]] == null) i--
+        return l.substring(i)
+    }
+
+    /** Dấu huyền / hỏi / ngã không thể đi với phụ âm cuối c, ch, p, t (học viết thành "hõc" là gõ nhầm dấu). */
+    fun stopCodaViolation(s: String): Boolean {
+        val t = toneOf(s)
+        if (t != 2 && t != 3 && t != 4) return false
+        val c = codaOf(s)
+        return c == "c" || c == "ch" || c == "p" || c == "t"
+    }
+
     /** true nếu [s] là âm tiết (hoặc phần đầu âm tiết) tiếng Việt hợp lệ. [strict] = chỉ chấp nhận âm tiết đã hoàn chỉnh. */
     fun isValid(s: String, strict: Boolean = false): Boolean {
         val lower = s.lowercase()

@@ -178,9 +178,16 @@ class TypingController(
 
     private fun typeChar(c: Char, letter: Boolean) {
         val ch = if (letter && shift > 0) c.uppercaseChar() else c
-        if (vn && letter && !host.searching() && !passwordField) telexKey(ch) else type(ch.toString())
+        if (letter && !host.searching() && !passwordField && composeLetters()) telexKey(ch) else type(ch.toString())
         if (letter && shift == 1) { shift = 0; refreshShift() }
     }
+
+    /**
+     * Chữ cái có đi qua bộ soạn từ không. Chế độ Việt luôn có (cần cho Telex). Chế độ tiếng Anh (tắt nút VN) chỉ soạn khi
+     * gợi ý hoặc tự sửa đang bật và ô nhập cho phép; nếu không thì gõ thẳng từng ký tự như trước (an toàn cho ứng dụng không hỗ trợ
+     * vùng soạn, ví dụ ô dòng lệnh).
+     */
+    private fun composeLetters(): Boolean = vn || (!noSuggestions && (prefs.suggestEnabled || prefs.autoCorrect))
 
     private fun telexKey(ch: Char) {
         val ic = host.inputConnection() ?: return
@@ -190,6 +197,7 @@ class TypingController(
             if (tracker.stale) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
             comp.ctx = tracker.current()
             comp.auto = prefs.autoLang
+            comp.telexEnabled = vn          // chế độ tiếng Anh: giữ nguyên chuỗi gõ, không áp Telex
         }
         val d = comp.push(ch)
         ic.setComposingText(d.display, 1)
@@ -206,7 +214,13 @@ class TypingController(
             // Chốt từ bằng dấu cách / dấu câu: học từ này và (nếu thật sự chắc chắn) tự sửa lỗi
             val dec = comp.decision
             val ctx = comp.ctx
-            val corr = if (correctionAllowed()) autoCorrect.evaluate(dec.display, dec, ctx, prefs.autoCorrect, prefs.autoAccent) else null
+            var corr: Correction? = null
+            if (correctionAllowed()) {
+                if (prefs.autoCorrect || prefs.autoAccent) {
+                    corr = autoCorrect.evaluate(dec.display, dec, ctx, prefs.autoCorrect, prefs.autoAccent, comp.raw, vn)
+                }
+                if (corr == null && vn && prefs.autoTone) corr = autoCorrect.evaluateTone(dec.display, dec, ctx)
+            }
             learnWord(corr?.corrected ?: dec.display, false, ctx)
             if (corr != null) {
                 ic.commitText(corr.corrected + s, 1)      // thay vùng đang soạn bằng từ đã sửa cùng dấu phân cách
@@ -257,7 +271,7 @@ class TypingController(
         s.length == 1 && (s[0].isWhitespace() || ".,;:!?)".indexOf(s[0]) >= 0)
 
     private fun correctionAllowed(): Boolean =
-        !passwordField && !noSuggestions && lexicon != null && (prefs.autoCorrect || prefs.autoAccent)
+        !passwordField && !noSuggestions && lexicon != null && (prefs.autoCorrect || prefs.autoAccent || prefs.autoTone)
 
     /** Ghi nhận một từ vừa được chốt (kèm hai từ đứng trước để học cặp từ). Không học nếu ô nhập không cho phép hoặc người dùng tắt. */
     private fun learnWord(word: String, strong: Boolean, ctx: TextCtx) {
@@ -346,12 +360,50 @@ class TypingController(
         if (bar == null) return
         if (!suggestionsOn() || lexicon == null) { showSuggestions(emptyList()); return }
         if (!comp.isEmpty) {
-            showSuggestions(engine.forComposing(comp.raw, comp.decision, comp.ctx))
+            showSuggestions(engine.forComposing(comp.raw, comp.decision, comp.ctx, 3, vn))
             return
         }
         val ic = host.inputConnection()
         if (tracker.stale && ic != null) tracker.setFromText(ic.getTextBeforeCursor(60, 0))
-        showSuggestions(if (tracker.atWordBoundary()) engine.forNext(tracker.current()) else emptyList())
+        if (!tracker.atWordBoundary()) { showSuggestions(emptyList()); return }
+        val ctx = tracker.current()
+        var list = engine.forNext(ctx, 3, vn)
+        val r = retroSuggestion(ctx)
+        if (r != null) list = listOf(r) + list.filter { it.text != r.text }.take(2)
+        showSuggestions(list)
+    }
+
+    /** Ngữ cảnh đứng TRƯỚC từ cuối cùng của [ctx] (để xét từ đó có sai dấu thanh so với ngữ cảnh không). */
+    private fun contextBeforeLast(ctx: TextCtx): TextCtx {
+        val before = ctx.prev.dropLast(1)
+        return TextCtx(before, if (before.isEmpty()) Lang.UNKNOWN else detector.classify(before.last()), before.isEmpty())
+    }
+
+    /** Từ vừa gõ xong (đã có dấu cách sau) có vẻ sai dấu thanh so với ngữ cảnh: đề xuất từ thay thế ở ô bên trái. */
+    private fun retroSuggestion(ctx: TextCtx): Suggestion? {
+        if (!vn || ctx.start || ctx.prev.isEmpty()) return null
+        return engine.retro(contextBeforeLast(ctx), ctx.prev.last(), false)
+    }
+
+    /** Thay từ vừa gõ (ngay trước dấu cách) bằng từ đã sửa dấu; chỉ làm khi đúng là một từ liền, không dính dấu câu. */
+    private fun applyRetro(s: Suggestion) {
+        val ic = host.inputConnection() ?: return
+        val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: return
+        val trimmed = before.trimEnd()
+        if (trimmed.isEmpty() || trimmed.length == before.length) return          // phải có khoảng trắng sau từ
+        val tok = trimmed.substring(trimmed.indexOfLast { it.isWhitespace() } + 1)
+        if (tok.isEmpty() || tok.any { !it.isLetter() }) return                    // có dấu câu / số dính liền: không thay
+        val tail = before.substring(trimmed.length)
+        undo.clear()
+        val ctxBefore = contextBeforeLast(tracker.current())
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(tok.length + tail.length, 0)
+        ic.commitText(SuggestionEngine.applyCase(tok, s.text) + tail, 1)
+        ic.endBatchEdit()
+        learnWord(s.text, true, ctxBefore)
+        tracker.markStale()
+        host.keyHaptic()
+        scheduleRefresh()
     }
 
     /**
@@ -360,6 +412,7 @@ class TypingController(
      */
     private fun pickSuggestion(slot: Int) {
         val s = arranged.getOrNull(slot) ?: return
+        if (s.kind == SugKind.RETRO) { applyRetro(s); return }
         val ic = host.inputConnection() ?: return
         undo.clear()
         // Ngữ cảnh của từ này (trước khi nó được chèn) để học cặp từ

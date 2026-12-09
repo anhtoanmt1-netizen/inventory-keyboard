@@ -19,11 +19,13 @@ class Lexicon(viWords: List<String>, enWords: List<String>, bigramLines: List<St
     private val viRank = HashMap<String, Int>()
     private val enRank = HashMap<String, Int>()
     private val next = HashMap<String, MutableList<String>>()
+    private val byFold = HashMap<String, MutableList<String>>()
 
     init {
         vi = rank(viWords, viRank)
         en = rank(enWords, enRank)
         viFolded = vi.map { VnText.fold(it) }
+        for (i in vi.indices) byFold.getOrPut(viFolded[i]) { ArrayList() }.add(vi[i])
         for (line in bigramLines) {
             val c = line.indexOf(':')
             if (c <= 0) continue
@@ -44,6 +46,9 @@ class Lexicon(viWords: List<String>, enWords: List<String>, bigramLines: List<St
         }
         return out
     }
+
+    /** Các từ tiếng Việt khác có cùng chữ cái khi bỏ dấu (đang / đằng / đắng, tối / tới / tồi). */
+    fun variantsOf(w: String): List<String> = byFold[VnText.fold(w)]?.filter { it != w } ?: emptyList()
 
     fun isVi(w: String) = viRank.containsKey(w)
     fun isEn(w: String) = enRank.containsKey(w)

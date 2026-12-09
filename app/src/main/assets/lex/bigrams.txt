@@ -184,3 +184,103 @@ check: the, this, your, it, out, if, again, in
 good luck: with, to, on, in, everyone
 see: you, the, below, also, more, if, what, how
 see you: later, soon, tomorrow, there, then, next
+# --- Bổ sung: các từ chức năng và cụm thông dụng (dùng cho gợi ý từ tiếp theo và sửa dấu thanh theo ngữ cảnh) ---
+trời: ơi, nắng, mưa, tối, đẹp, lạnh, nóng, sáng, xanh
+nắng: ấm, đẹp, to, gắt, nóng
+mưa: to, nhiều, rồi, rào, phùn, lớn
+đẹp: quá, lắm, trai, gái, hơn, nhất, trời
+tốt: nhất, lắm, hơn, rồi, quá, đẹp, nhé
+ăn: cơm, sáng, trưa, tối, uống, gì, ngon, no, chưa
+uống: nước, cà, trà, bia, rượu, thuốc
+cà: phê, chua
+đi: làm, học, chơi, ăn, ngủ, về, đâu, nhé, thôi, cùng
+về: nhà, nước, quê, đây, đó, việc, sau, rồi
+nhà: tôi, bạn, mình, cửa, hàng, máy, ăn, trường, em
+ngày: mai, nay, hôm, tháng, xưa, lễ, mới, nào
+mai: tôi, bạn, mình, anh, em, chị, nhé, sau, sáng
+tối: nay, qua, mai, hôm, nhé, rồi, đến, muộn
+sáng: nay, mai, hôm, sớm, qua, nhé, tạo
+đêm: nay, qua, khuya, tối
+bài: tập, hát, học, viết, báo, kiểm
+giá: trị, cả, rẻ, bao, tiền, đắt
+tiền: bạc, mặt, lương, nhà, điện
+công: việc, ty, nghệ, nhân, viên, cộng, trình
+thời: gian, tiết, đại, trang, điểm
+thật: sự, là, tốt, đúng, lòng, ra, vui
+hơi: nóng, lạnh, mệt, buồn, khó, đau
+quá: nhiều, tốt, đẹp, đắt, muộn, rồi, lâu, khó
+lâu: rồi, quá, nay, lắm, dài
+mệt: quá, rồi, lắm, mỏi, nhỉ
+buồn: quá, ngủ, cười, lắm, vì, bã
+vui: vẻ, quá, lắm, mừng, lòng, nhé
+khỏe: mạnh, không, rồi, lắm, nhé
+đây: là, rồi, nhé, không, mình, anh
+đó: là, rồi, nhé, không, mà, đi
+ở: đâu, đây, đó, nhà, lại, trong, ngoài, đó
+cái: này, gì, đó, nào, đẹp, gì
+một: chút, lúc, ngày, người, cái, lần, số
+những: người, gì, ngày, thứ, việc, điều, lúc
+các: bạn, anh, chị, em, bạn, thầy, cô, loại
+chưa: biết, có, xong, được, thấy, rõ, từng
+nên: làm, đi, thử, biết, chọn, kiểm
+phải: làm, đi, biết, nhớ, kiểm, cẩn
+cần: gì, thêm, giúp, làm, phải, biết, thiết
+thấy: rất, không, hay, vui, đẹp, mệt, nhớ
+biết: không, rồi, chưa, rõ, nhiều, mình, bạn
+nói: chuyện, với, gì, thật, rõ, lại, xem
+nghĩ: là, rằng, sao, gì, kỹ, lại, mình
+xem: phim, lại, thử, gì, tin, ảnh, video, không
+mua: gì, sắm, hàng, vé, nhà, sách, thêm
+bán: hàng, chạy, nhà, rẻ, lại, được
+gửi: cho, lại, feedback, file, tin, mã, báo, email
+nhận: được, lại, tin, hàng, tiền, xét, ra
+tìm: kiếm, hiểu, thấy, lại, việc, nhà, cách
+dùng: thử, được, để, rồi, nhiều, cho
+đọc: sách, báo, lại, bài, tin, kỹ, thử
+viết: bài, thư, lại, báo, tin, mã, code
+nghe: nhạc, nói, đài, thấy, lời, rõ, tin
+hát: hay, bài, karaoke, nhạc
+chơi: game, bóng, nhạc, với, vui, cùng, thôi
+ngủ: ngon, sớm, muộn, rồi, đi, nhé
+chờ: đợi, chút, tôi, mình, bạn, nhé, lâu
+lên: đường, xe, mạng, kế, tiếng, nhé, trên
+xuống: dưới, đường, xe, hạng, dốc
+ra: ngoài, khỏi, đường, đi, sao, nhé, ngay
+vào: nhà, trong, lúc, ngày, đây, thôi, buổi
+hay: là, quá, lắm, không, hơn, nhất
+đúng: rồi, là, không, vậy, giờ, nhé
+sai: rồi, lầm, lỗi, không, hết
+mới: nhất, này, của, nhé, rồi, hơn
+cũ: rồi, quá, hơn, kỹ
+lớn: nhất, hơn, lắm, quá, lên, tuổi
+nhỏ: nhất, hơn, xíu, bé, lại
+nhiều: hơn, lắm, người, thứ, việc, khi, quá
+ít: hơn, thôi, nhất, khi, người
+gần: đây, nhà, đó, xong, như, hết
+xa: nhà, lắm, quá, hơn, nhau
+sớm: hơn, nhất, mai, thôi, nhé, quá
+muộn: rồi, hơn, quá, nhất, màng
+ngon: quá, lắm, miệng, tuyệt, nhất
+đau: đầu, bụng, quá, lắm, lòng, răng
+cho: tôi, bạn, mình, phép, biết, nhau, anh, chị, em, các
+với: bạn, tôi, team, mình, anh, chị, em, nhau, những
+như: thế, vậy, một, bạn, tôi, mọi, nhau, mong
+vì: vậy, thế, sao, là, bạn, tôi, nên, lý
+nếu: bạn, tôi, mình, có, không, anh, chị, em, cần
+mà: không, tôi, bạn, mình, anh, chị, em, còn
+thì: sao, tôi, bạn, mình, được, cứ, phải, không
+còn: lại, gì, nhiều, không, chưa, sớm, hơn, đó
+lại: nhé, thôi, rồi, nữa, đây, cho, một
+nữa: nhé, không, đi, thôi, rồi, là
+luôn: nhé, thôi, rồi, là, luôn, cả
+rồi: nhé, thôi, mà, đấy, nhỉ, không, đó
+đấy: nhé, thôi, mà, anh, bạn, nhỉ
+thôi: nhé, rồi, mà, được, đi, nào, vậy
+được: không, rồi, nhé, rất, nhiều, gửi, phép, tạo, sử
+sao: không, vậy, thế, lại, nhỉ, bạn, anh
+gì: vậy, thế, không, đó, nhỉ, cả, đâu
+ai: biết, cũng, đó, vậy, thế, đang
+đâu: vậy, nhỉ, có, rồi, cả, cũng
+nào: cũng, đó, bạn, thế, nhỉ, đi
+thế: nào, giới, hệ, thì, nhỉ, à, đấy
+vậy: nhé, thì, nhỉ, à, đó, sao, thôi

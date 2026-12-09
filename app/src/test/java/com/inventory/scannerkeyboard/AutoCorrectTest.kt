@@ -10,11 +10,18 @@ import org.junit.Test
 class AutoCorrectTest {
     private val lex = TestLex.lex
 
-    private fun fix(raw: String, ctx: TextCtx = TextCtx(), user: UserModel? = null, typo: Boolean = true, accent: Boolean = true): Correction? {
+    /** [vi] = false mô phỏng chế độ gõ tiếng Anh (tắt nút VN): không áp Telex, không thêm dấu, không sửa lỗi gõ tiếng Việt. */
+    private fun fix(
+        raw: String, ctx: TextCtx = TextCtx(), user: UserModel? = null,
+        typo: Boolean = true, accent: Boolean = true, vi: Boolean = true
+    ): Correction? {
         val ac = AutoCorrectEngine({ lex }, { user })
-        val dec = TestLex.detector.decide(raw, ctx)
-        return ac.evaluate(dec.display, dec, ctx, typo, accent)
+        val dec = TestLex.detector.decide(raw, ctx, telex = vi)
+        return ac.evaluate(dec.display, dec, ctx, typo, accent, raw, vi)
     }
+
+    private fun inVi() = TextCtx(prevLang = Lang.VI, start = false)
+    private fun before(vararg w: String) = TextCtx(w.toList(), Lang.VI, false)
 
     private fun mid() = TextCtx(prevLang = Lang.UNKNOWN, start = false)
 
@@ -152,5 +159,78 @@ class AutoCorrectTest {
         assertTrue(u.canUndo("đang,"))
         assertEquals("dang,", u.restoreText())
         assertEquals(5, u.deleteCount())
+    }
+
+    // ---- Sửa lỗi gõ tiếng Việt: chỉ khi chuỗi gõ KHÔNG thể là âm tiết hợp lệ ----
+    @Test fun vietnameseToneVersusStopCoda() {
+        // dấu huyền / hỏi / ngã không đi với phụ âm cuối c: gõ nhầm dấu của "học"
+        for (raw in listOf("hocx", "hocf", "hocr")) assertEquals(raw, "học", fix(raw, inVi())?.corrected)
+    }
+
+    @Test fun vietnameseMissingMarkAndExtraLetter() {
+        assertEquals("biết", fix("biets")?.corrected)             // thiếu phím mũ (biét); có phím Telex nên đủ dấu hiệu tiếng Việt
+        assertEquals("được", fix("duocj")?.corrected)
+        assertEquals("được", fix("dduoc", inVi())?.corrected)
+        assertEquals("không", fix("khongg", inVi())?.corrected)   // thừa một chữ
+        assertEquals("tiếng", fix("tienng", inVi())?.corrected)
+    }
+
+    @Test fun ambiguousVietnameseTyposAreLeftAlone() {
+        for (raw in listOf("thatf", "vieetr", "ddatf")) assertNull(raw, fix(raw, inVi()))   // hai cách sửa ngang nhau
+    }
+
+    @Test fun vietnameseFixNeedsVietnameseSignals() {
+        assertNull(fix("khongg"))    // không có phím Telex và từ đứng trước chưa phải tiếng Việt
+    }
+
+    @Test fun validVietnameseAndEnglishWordsAreNeverTouchedInVietnameseContext() {
+        val badVi = lex.vi.filter { w ->
+            VnSyllable.isValid(w) && TelexEngine.compose(TestLex.toTelex(w)) == w && fix(TestLex.toTelex(w), inVi()) != null
+        }
+        assertTrue("Từ Việt hợp lệ bị sửa: $badVi", badVi.isEmpty())
+        val badEn = lex.en.filter { w -> w.all { it.isLetter() } && fix(w, inVi()) != null }
+        assertTrue("Từ Anh bị sửa trong ngữ cảnh Việt: $badEn", badEn.isEmpty())
+    }
+
+    // ---- Chế độ gõ tiếng Anh (tắt nút VN) ----
+    @Test fun englishModeSkipsVietnameseFixesButKeepsTypoFixes() {
+        assertNull(fix("hocx", inVi(), vi = false))
+        assertNull(fix("dang", vi = false))                       // không tự thêm dấu
+        assertEquals("the", fix("teh", vi = false)?.corrected)
+        assertEquals("receive", fix("recieve", vi = false)?.corrected)
+    }
+
+    // ---- Dấu thanh hợp lệ nhưng không hợp ngữ cảnh (tối / tồi) ----
+    @Test fun toneAlternativeFromContext() {
+        val ac = AutoCorrectEngine({ lex }, { null })
+        assertEquals("có", ac.toneAlternative("cố", before("tôi"), false))
+        assertEquals("muốn", ac.toneAlternative("muộn", before("tôi"), false))
+        assertEquals("bạn", ac.toneAlternative("bận", before("nhà"), false))
+        assertNull(ac.toneAlternative("đang", before("tôi"), false))        // đúng ngữ cảnh
+        assertNull(ac.toneAlternative("zzz", before("tôi"), false))         // không phải từ Việt
+        assertEquals("đang", ac.toneAlternative("đắng", before("tôi"), true))
+    }
+
+    @Test fun strongModeUsedForAutoFixIsStricter() {
+        val ac = AutoCorrectEngine({ lex }, { null })
+        assertEquals("có", ac.toneAlternative("cố", before("tôi"), false))   // gợi ý: "có" ở hạng 3 là đủ
+        assertNull(ac.toneAlternative("cố", before("tôi"), true))            // tự sửa: chưa đủ mạnh
+        assertNull(AutoCorrectEngine({ lex }, { null }).evaluateTone("cố", Decision("cố", Lang.VI, true), before("tôi")))
+    }
+
+    @Test fun learnedHabitIsEvidenceForAutoTone() {
+        val u = UserModel()
+        repeat(4) { u.learn("tối", "trời", null, false, true) }
+        val ac = AutoCorrectEngine({ lex }, { u })
+        val b = before("trời")
+        val dec = Decision("tới", Lang.VI, true)
+        assertEquals("tối", ac.toneAlternative("tới", b, true))
+        assertEquals("tối", ac.evaluateTone("tới", dec, b)?.corrected)
+        assertNull(AutoCorrectEngine({ lex }, { null }).evaluateTone("tới", dec, b))   // chưa có bằng chứng thì không tự sửa
+    }
+
+    @Test fun toneFixNeverTouchesProperNounsOrAbbreviations() {
+        val ac = AutoCorrectEngine({ lex }, { null })
+        assertNull(ac.evaluateTone("Cố", Decision("Cố", Lang.VI, true), before("tôi")))   // viết hoa giữa câu = tên riêng
     }
 }

@@ -137,6 +137,8 @@ class MainActivity : Activity() {
         sw(R.id.swAutoCorrect).setOnCheckedChangeListener { _, on -> p.autoCorrect = on }
         sw(R.id.swAutoAccent).isChecked = p.autoAccent
         sw(R.id.swAutoAccent).setOnCheckedChangeListener { _, on -> p.autoAccent = on }
+        sw(R.id.swAutoTone).isChecked = p.autoTone
+        sw(R.id.swAutoTone).setOnCheckedChangeListener { _, on -> p.autoTone = on }
         sw(R.id.swLearn).isChecked = p.learnHabits
         sw(R.id.swLearn).setOnCheckedChangeListener { _, on -> p.learnHabits = on }
         findViewById<View>(R.id.btnPersonalDict).setOnClickListener { showPersonalDictionary() }

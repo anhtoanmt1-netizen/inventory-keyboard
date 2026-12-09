@@ -109,4 +109,38 @@ class SuggestionEngineTest {
                 spellEngine.forComposing(typed, dec, ctx).none { it.kind == SugKind.LITERAL })
         }
     }
+
+    // ---- Chế độ tiếng Anh, sửa lỗi gõ Việt trên thanh gợi ý, sửa lại từ vừa gõ ----
+    @Test fun englishModeDropsVietnameseCandidates() {
+        val ctx = TextCtx()
+        val withVi = spellEngine.forComposing("ban", d.decide("ban", ctx), ctx)
+        assertTrue("Có biến thể Việt: ${withVi.map { it.text }}", withVi.any { it.lang == Lang.VI })
+        val en = spellEngine.forComposing("ban", d.decide("ban", ctx, telex = false), ctx, 3, false)
+        assertTrue(en.none { it.lang == Lang.VI })
+        val next = spellEngine.forNext(TextCtx(listOf("tôi", "đang"), Lang.VI, false), 3, false)
+        assertTrue(next.isNotEmpty() && next.all { d.classify(it.text) != Lang.VI })
+        assertEquals(setOf("going", "happy", "working"),
+            spellEngine.forNext(TextCtx(listOf("i", "am"), Lang.EN, false), 3, false).map { it.text }.toSet())
+    }
+
+    @Test fun vietnameseTypoGetsSpellSuggestionAndLiteral() {
+        val ctx = TextCtx(prevLang = Lang.VI, start = false)
+        val dec = d.decide("hocx", ctx)
+        val list = spellEngine.forComposing("hocx", dec, ctx)
+        assertTrue(list.any { it.kind == SugKind.SPELL && it.text == "học" })
+        assertEquals(SugKind.LITERAL, SuggestionEngine.arrange(list)[0]!!.kind)
+    }
+
+    @Test fun retroSuggestionForOffToneWord() {
+        val before = TextCtx(listOf("tôi"), Lang.VI, false)
+        val r = spellEngine.retro(before, "cố")!!
+        assertEquals("có", r.text)
+        assertEquals(SugKind.RETRO, r.kind)
+        assertEquals("\u21A9 có", r.label)
+        assertNull(spellEngine.retro(before, "đang"))
+        val next = spellEngine.forNext(TextCtx(listOf("tôi", "cố"), Lang.VI, false))
+        val slots = SuggestionEngine.arrange(listOf(r) + next.take(2))
+        assertEquals(r, slots[0])
+        assertEquals(next[0].text, slots[1]!!.text)
+    }
 }

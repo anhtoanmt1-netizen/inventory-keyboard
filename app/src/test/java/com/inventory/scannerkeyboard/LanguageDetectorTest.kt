@@ -88,6 +88,12 @@ class LanguageDetectorTest {
         assertEquals("cả", dec2.alt)
     }
 
+    @Test fun englishWordIsNotTurnedIntoNonSyllableAfterVietnamese() {
+        // "wrong" → "ửong" không phải âm tiết tiếng Việt: luôn giữ tiếng Anh dù từ đứng trước là tiếng Việt
+        assertEquals("wrong", d.decide("wrong", TestLex.IN_VI).display)
+        assertEquals("wrong", d.decide("wrong", TestLex.NEUTRAL).display)
+    }
+
     @Test fun autoOffRestoresOldBehaviour() {
         assertEquals("settíng", d.decide("settings", TestLex.NEUTRAL, telex = true, auto = false).display)
         assertEquals("settings", d.decide("settings", TestLex.NEUTRAL, telex = true, auto = true).display)
